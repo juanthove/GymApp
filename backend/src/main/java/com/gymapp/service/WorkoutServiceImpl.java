@@ -33,6 +33,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -64,6 +65,9 @@ public class WorkoutServiceImpl implements WorkoutService {
 
     @Autowired
     private ExerciseRepository exerciseRepository;
+
+    @Autowired
+    private WorkoutDayFinalizationService workoutDayFinalizationService;
 
     @Override
     public List<WorkoutResponse> getAllWorkouts() {
@@ -119,23 +123,53 @@ public class WorkoutServiceImpl implements WorkoutService {
         List<WorkoutFullResponse.DayItem> dayList = new ArrayList<>();
 
         for (WorkoutDay day : days) {
-            List<WorkoutExercise> exercises = workoutExerciseRepository.findByWorkoutDayId(day.getId());
-            List<WorkoutFullResponse.ExerciseItem> exerciseList = exercises.stream()
-                    .map(ex -> new WorkoutFullResponse.ExerciseItem(
-                            ex.getId(), ex.getUserExercise().getId(), ex.getUserExercise().getExercise().getId(),
-                            ex.getUserExercise().getExercise().getName(),
-                            ex.getExerciseOrder(), ex.getUserExercise().getWeight(), ex.getComment(), ex.isCompleted(),
-                            ex.getNextWeight()))
-                    .toList();
+
+            List<WorkoutFullResponse.ExerciseItem> exerciseList = new ArrayList<>();
+
+            if (workout.getType() == WorkoutType.FIXED) {
+
+                List<WorkoutExercise> exercises = workoutExerciseRepository.findByWorkoutDayId(day.getId());
+
+                exerciseList = exercises.stream()
+                        .map(ex -> new WorkoutFullResponse.ExerciseItem(
+                                ex.getId(),
+                                ex.getUserExercise().getId(),
+                                ex.getUserExercise().getExercise().getId(),
+                                ex.getUserExercise().getExercise().getName(),
+                                ex.getExerciseOrder(),
+                                ex.getUserExercise().getWeight(),
+                                ex.getComment(),
+                                ex.isCompleted(),
+                                ex.getNextWeight()))
+                        .toList();
+            }
+
             dayList.add(new WorkoutFullResponse.DayItem(
-                    day.getId(), day.getName(), day.getMuscles(), day.getDayOrder(),
+                    day.getId(),
+                    day.getName(),
+                    day.getMuscles(),
+                    day.getDayOrder(),
                     day.getMuscleImage(),
-                    day.isAbdominal(), day.getStartedAt(), day.getFinishedAt(), day.getStatus(), exerciseList));
+                    day.isAbdominal(),
+                    day.getStartedAt(),
+                    day.getFinishedAt(),
+                    day.getStatus(),
+                    exerciseList));
         }
 
-        Long userId = workout.getUser() != null ? workout.getUser().getId() : null;
-        return new WorkoutFullResponse(workout.getId(), workout.getName(), workout.getReps(),
-                workout.getStartDate(), workout.getEndDate(), workout.getType(), userId, dayList);
+        Long userId = workout.getUser() != null
+                ? workout.getUser().getId()
+                : null;
+
+        return new WorkoutFullResponse(
+                workout.getId(),
+                workout.getName(),
+                workout.getReps(),
+                workout.getStartDate(),
+                workout.getEndDate(),
+                workout.getType(),
+                userId,
+                dayList);
     }
 
     @Override
@@ -145,6 +179,39 @@ public class WorkoutServiceImpl implements WorkoutService {
         User user = userRepository.findById(request.userId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
+        // 1. Obtener la planilla actual y comprobar si tiene días en curso
+        Workout currentWorkout = user.getCurrentWorkout();
+
+        // Boolean para saber si hay dias en curso
+        boolean finalizedInProgressDays = false;
+
+        if (currentWorkout != null) {
+
+            List<WorkoutDay> currentDays = workoutDayRepository
+                    .findByWorkoutIdOrderByDayOrder(currentWorkout.getId());
+
+            boolean hasInProgressDays = currentDays.stream()
+                    .anyMatch(day -> day.getStartedAt() != null
+                            && day.getFinishedAt() == null);
+
+            // 2. Si hay días en curso, exigir confirmación
+            if (hasInProgressDays && !request.closeInProgressWorkout()) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "El usuario tiene días de entrenamiento en curso");
+            }
+
+            // 3. Finalizar los días en curso
+            if (hasInProgressDays) {
+                workoutDayFinalizationService.finalizeInProgressDays(
+                        currentDays,
+                        LocalDateTime.now());
+
+                finalizedInProgressDays = true;
+            }
+        }
+
+        // 4. Crear la nueva planilla
         Workout workout = new Workout();
         workout.setName(request.name());
         workout.setReps(request.reps());
@@ -155,7 +222,12 @@ public class WorkoutServiceImpl implements WorkoutService {
 
         workout = workoutRepository.save(workout);
 
-        createWorkoutDays(workout, user, request.days());
+        // 5. Crear los días y ejercicios
+        createWorkoutDays(workout, user, request.days(), finalizedInProgressDays);
+
+        // 6. Asignar la nueva planilla como actual
+        user.setCurrentWorkout(workout);
+        userRepository.save(user);
 
         return toResponse(workout);
     }
@@ -163,7 +235,8 @@ public class WorkoutServiceImpl implements WorkoutService {
     private void createWorkoutDays(
             Workout workout,
             User user,
-            List<WorkoutFullRequest.DayItem> days) {
+            List<WorkoutFullRequest.DayItem> days,
+            boolean finalizedInProgressDays) {
 
         for (WorkoutFullRequest.DayItem dayData : days) {
 
@@ -180,7 +253,7 @@ public class WorkoutServiceImpl implements WorkoutService {
 
                 if (dayData.exercises() != null && !dayData.exercises().isEmpty()) {
                     throw new IllegalArgumentException(
-                            "Free workouts cannot have predefined exercises");
+                            "Planillas libres no pueden tener ejercicios asignados");
                 }
 
                 continue;
@@ -188,7 +261,7 @@ public class WorkoutServiceImpl implements WorkoutService {
 
             if (dayData.exercises() == null || dayData.exercises().isEmpty()) {
                 throw new IllegalArgumentException(
-                        "Fixed workouts must have at least one exercise per day");
+                        "Planillas fijas deben tener al menos un ejercicio asignado");
             }
 
             for (WorkoutFullRequest.ExerciseItem exData : dayData.exercises()) {
@@ -209,9 +282,11 @@ public class WorkoutServiceImpl implements WorkoutService {
                     userExercise.setExercise(exercise);
                     userExercise.setWeight(exData.weight());
 
-                } else if (!Objects.equals(userExercise.getWeight(), exData.weight())) {
+                } else if (!finalizedInProgressDays ||
+                        (exData.weight() != null &&
+                                (userExercise.getWeight() == null ||
+                                        exData.weight() > userExercise.getWeight()))) {
 
-                    // Actualizar el peso si es diferente
                     userExercise.setWeight(exData.weight());
                 }
 
@@ -245,7 +320,7 @@ public class WorkoutServiceImpl implements WorkoutService {
         if (hasStartedOrCompletedDay) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Cannot update workout because it has already started");
+                    "No se puede actualizar ya que algunos días ya han sido iniciados");
         }
 
         // 2. Obtener el usuario
@@ -284,7 +359,7 @@ public class WorkoutServiceImpl implements WorkoutService {
         workoutDayRepository.deleteByWorkoutId(id);
 
         // 7. Crear los nuevos días y sus ejercicios
-        createWorkoutDays(workout, user, request.days());
+        createWorkoutDays(workout, user, request.days(), false);
 
         // 8. Eliminar imágenes que ya no se utilizan
         for (String imageName : previousImageNames) {
@@ -359,6 +434,22 @@ public class WorkoutServiceImpl implements WorkoutService {
                         id,
                         weightsByExercise.get(id)))
                 .toList();
+    }
+
+    @Override
+    public boolean hasInProgressDays(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        Workout currentWorkout = user.getCurrentWorkout();
+
+        if (currentWorkout == null) {
+            return false;
+        }
+
+        return workoutDayRepository
+                .existsByWorkoutIdAndStartedAtIsNotNullAndFinishedAtIsNull(
+                        currentWorkout.getId());
     }
 
     private WorkoutResponse toResponse(Workout w) {

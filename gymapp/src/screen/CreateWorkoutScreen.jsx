@@ -15,7 +15,13 @@ import {
   getWorkoutTemplateById,
   getWorkoutTemplateDayImageUrl,
 } from "../services/workoutTemplateService";
-import { createWorkout, updateWorkout, getWorkoutById, syncWorkoutWeights } from "../services/workoutService";
+import {
+  createWorkout,
+  updateWorkout,
+  getWorkoutById,
+  syncWorkoutWeights,
+  hasInProgressDays,
+} from "../services/workoutService";
 import { uploadWorkoutDayImage, getWorkoutDayImageUrl } from "../services/workoutDayService";
 import {
   getWorkoutSaveById,
@@ -79,6 +85,9 @@ export default function CreateWorkoutScreen() {
   const [workoutName, setWorkoutName] = useState("");
   const [days, setDays] = useState([]);
   const [gymDaysPerWeek, setGymDaysPerWeek] = useState(0);
+
+  const [userHasInProgressDays, setUserHasInProgressDays] = useState(false);
+  const [confirmCloseWorkoutOpen, setConfirmCloseWorkoutOpen] = useState(false);
 
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -260,6 +269,17 @@ export default function CreateWorkoutScreen() {
       setHasCurrentWorkout(!!workout);
     } catch {
       setHasCurrentWorkout(false);
+    }
+  };
+
+  const checkInProgressDays = async (userId) => {
+    try {
+      const hasInProgress = await hasInProgressDays(userId);
+      console.log("checkInProgressDays result:", hasInProgress);
+      setUserHasInProgressDays(hasInProgress);
+    } catch (error) {
+      console.error("Error al comprobar días en curso:", error);
+      setUserHasInProgressDays(false);
     }
   };
 
@@ -452,13 +472,14 @@ export default function CreateWorkoutScreen() {
     setDays(updated);
   };
 
-  const buildWorkoutData = () => ({
+  const buildWorkoutData = (closeInProgressWorkout = false) => ({
     name: workoutName,
     reps: Number(globalReps),
     type: workoutType,
     userId: Number(selectedUser),
     startDate,
     endDate,
+    closeInProgressWorkout,
     days: days.map((day, index) => ({
       name: day.name,
 
@@ -492,8 +513,15 @@ export default function CreateWorkoutScreen() {
     }
   };
 
-  const saveWorkout = async (update) => {
+  const saveWorkout = async (update, confirmed = false) => {
     if (!validateWorkout()) return;
+
+    // Si se va a crear una nueva planilla y hay días en curso,
+    // pedir confirmación antes de continuar.
+    if (!update && userHasInProgressDays && !confirmed) {
+      setConfirmCloseWorkoutOpen(true);
+      return;
+    }
 
     try {
       let id = workoutId;
@@ -501,16 +529,17 @@ export default function CreateWorkoutScreen() {
       if (update) {
         await updateWorkout(workoutId, buildWorkoutData());
       } else {
-        const workout = await createWorkout(buildWorkoutData());
+        const workout = await createWorkout(buildWorkoutData(userHasInProgressDays && confirmed));
 
         id = workout.id;
-
-        await setCurrentWorkout(Number(selectedUser), id);
       }
 
       await uploadDayImages(id);
 
       resetForm();
+
+      setHasCurrentWorkout(true);
+      setUserHasInProgressDays(false);
 
       requestAnimationFrame(() => {
         userInputRef.current?.focus();
@@ -818,7 +847,7 @@ export default function CreateWorkoutScreen() {
                 if (userId) {
                   await loadUserExercises(userId);
 
-                  await checkCurrentWorkout(userId);
+                  await Promise.all([checkCurrentWorkout(userId), checkInProgressDays(userId)]);
 
                   const user = await getUserById(userId);
                   setGymDaysPerWeek(user.gymDaysPerWeek || 0);
@@ -1319,6 +1348,19 @@ export default function CreateWorkoutScreen() {
           message="¿Seguro que deseas eliminar este favorito?"
           confirmText="Eliminar"
           confirmColor="error"
+        />
+
+        <ConfirmDialog
+          open={confirmCloseWorkoutOpen}
+          onClose={() => setConfirmCloseWorkoutOpen(false)}
+          onConfirm={() => {
+            setConfirmCloseWorkoutOpen(false);
+            saveWorkout(false, true);
+          }}
+          title="Finalizar entrenamiento"
+          message="El usuario tiene días de entrenamiento en curso. Si continuás, se finalizarán automáticamente y se creará la nueva planilla. ¿Seguro que deseas continuar?"
+          confirmText="Continuar"
+          confirmColor="warning"
         />
         <AppSnackbar message={message} type={messageType} onClose={clearMessage} />
       </Container>

@@ -31,4 +31,6 @@ public interface WorkoutService {
     void deleteFullWorkout(Long id);
 
     List<ExerciseWeightResponse> syncWeights(Long userId, List<Long> exerciseIds);
+
+    boolean hasInProgressDays(Long userId);
 }

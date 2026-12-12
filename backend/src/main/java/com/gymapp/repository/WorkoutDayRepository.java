@@ -48,4 +48,7 @@ public interface WorkoutDayRepository extends JpaRepository<WorkoutDay, Long> {
             Long userId,
             LocalDate startDate,
             LocalDate endDate);
+
+    // Devuelve true si existe al menos un día en progreso en el workout
+    boolean existsByWorkoutIdAndStartedAtIsNotNullAndFinishedAtIsNull(Long workoutId);
 }

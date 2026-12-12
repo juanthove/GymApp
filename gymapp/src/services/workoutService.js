@@ -43,3 +43,7 @@ export async function syncWorkoutWeights(userId, exerciseIds) {
 
   return apiRequest(`${API_URL}/sync-weights?${params.toString()}`);
 }
+
+export async function hasInProgressDays(userId) {
+  return apiRequest(`${API_URL}/users/${userId}/has-in-progress-days`);
+}

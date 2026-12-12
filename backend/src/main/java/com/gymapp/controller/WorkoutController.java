@@ -74,4 +74,9 @@ public class WorkoutController {
     public List<ExerciseWeightResponse> syncWeights(@RequestParam Long userId, @RequestParam List<Long> exerciseIds) {
         return workoutService.syncWeights(userId, exerciseIds);
     }
+
+    @GetMapping("/users/{userId}/has-in-progress-days")
+    public boolean hasInProgressDays(@PathVariable Long userId) {
+        return workoutService.hasInProgressDays(userId);
+    }
 }

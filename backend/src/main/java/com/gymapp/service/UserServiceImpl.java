@@ -110,6 +110,7 @@ public class UserServiceImpl implements UserService {
             User user = new User();
             user.setName(request.name());
             user.setSurname(request.surname());
+            user.setGender(request.gender());
             user.setGymDaysPerWeek(request.gymDaysPerWeek());
             UserLevel level = userLevelRepository.findById(request.userLevelId())
                     .orElseThrow(() -> new ResourceNotFoundException("Nivel no encontrado"));
@@ -131,6 +132,7 @@ public class UserServiceImpl implements UserService {
 
         user.setName(request.name());
         user.setSurname(request.surname());
+        user.setGender(request.gender());
         user.setGymDaysPerWeek(request.gymDaysPerWeek());
         user.setUserLevel(level);
 
@@ -296,6 +298,7 @@ public class UserServiceImpl implements UserService {
                 user.getId(),
                 user.getName(),
                 user.getSurname(),
+                user.getGender(),
                 user.isLogged(),
                 user.getGymDaysPerWeek(),
                 user.getImage(),

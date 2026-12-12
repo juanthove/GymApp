@@ -22,6 +22,9 @@ public class User {
     @Column(nullable = false)
     private String surname;
 
+    @Enumerated(EnumType.STRING)
+    private Gender gender;
+
     private boolean logged;
 
     private Integer gymDaysPerWeek;

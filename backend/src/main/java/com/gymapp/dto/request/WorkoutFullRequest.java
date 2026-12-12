@@ -15,6 +15,7 @@ public record WorkoutFullRequest(
         @NotNull @Positive Integer reps,
         @NotNull LocalDate startDate,
         @NotNull LocalDate endDate,
+        @NotNull Boolean closeInProgressWorkout,
         @NotNull WorkoutType type,
         @NotNull @NotEmpty List<@Valid DayItem> days) {
     public record DayItem(

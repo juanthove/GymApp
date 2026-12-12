@@ -1,19 +1,15 @@
 package com.gymapp.script;
 
 import com.gymapp.model.User;
-import com.gymapp.model.UserExercise;
 import com.gymapp.model.Workout;
 import com.gymapp.model.WorkoutDay;
 import com.gymapp.model.WorkoutExercise;
-import com.gymapp.model.WorkoutSet;
 import com.gymapp.model.WorkoutType;
 import com.gymapp.repository.UserRepository;
 import com.gymapp.repository.WorkoutDayRepository;
 import com.gymapp.repository.WorkoutExerciseRepository;
 import com.gymapp.repository.WorkoutRepository;
-import com.gymapp.repository.WorkoutSetRepository;
-import com.gymapp.repository.UserExerciseRepository;
-import com.gymapp.service.SelectedWorkoutExerciseService;
+import com.gymapp.service.WorkoutDayFinalizationService;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -45,13 +41,7 @@ public class CopyLastWorkoutsScript {
     private WorkoutExerciseRepository workoutExerciseRepository;
 
     @Autowired
-    private WorkoutSetRepository workoutSetRepository;
-
-    @Autowired
-    private UserExerciseRepository userExerciseRepository;
-
-    @Autowired
-    private SelectedWorkoutExerciseService selectedWorkoutExerciseService;
+    private WorkoutDayFinalizationService workoutDayFinalizationService;
 
     @Transactional
     public void execute() {
@@ -107,71 +97,9 @@ public class CopyLastWorkoutsScript {
             userRepository.save(user);
 
             // Cerrar días que quedaron iniciados pero no finalizados
-            for (WorkoutDay day : days) {
-                if (day.getStartedAt() != null && day.getFinishedAt() == null) {
-
-                    // Obtener los ejercicios seleccionados en el JSON
-                    List<Long> selectedIds = selectedWorkoutExerciseService.getSelectedIds(day.getId());
-
-                    for (Long exerciseId : selectedIds) {
-                        WorkoutExercise exercise = workoutExerciseRepository.findById(exerciseId)
-                                .orElse(null);
-
-                        if (exercise == null
-                                || exercise.isCompleted()
-                                || exercise.getWorkoutDay() == null
-                                || !exercise.getWorkoutDay().getId().equals(day.getId())) {
-                            continue;
-                        }
-
-                        // Obtener las series registradas
-                        List<WorkoutSet> sets = workoutSetRepository
-                                .findByWorkoutExerciseIdOrderBySetNumber(exerciseId);
-
-                        if (sets.isEmpty()) {
-                            continue;
-                        }
-
-                        // Obtener el mayor peso utilizado
-                        Double usedWeight = sets.stream()
-                                .map(WorkoutSet::getWeight)
-                                .filter(weight -> weight != null)
-                                .max(Double::compareTo)
-                                .orElse(null);
-
-                        if (usedWeight == null) {
-                            continue;
-                        }
-
-                        UserExercise userExercise = exercise.getUserExercise();
-                        Double currentWeight = userExercise.getWeight();
-
-                        // El siguiente peso será el mayor entre el actual y el utilizado
-                        Double nextWeight = currentWeight == null
-                                ? usedWeight
-                                : Math.max(currentWeight, usedWeight);
-
-                        exercise.setUsedWeight(usedWeight);
-                        exercise.setNextWeight(nextWeight);
-                        exercise.setCompleted(true);
-
-                        // Actualizar UserExercise solamente si hubo un aumento
-                        if (currentWeight == null || usedWeight > currentWeight) {
-                            userExercise.setWeight(usedWeight);
-                            userExerciseRepository.save(userExercise);
-                        }
-
-                        workoutExerciseRepository.save(exercise);
-                    }
-
-                    // Finalizar el día
-                    day.setFinishedAt(lastWorkout.getEndDate().atTime(23, 58, 59));
-                    workoutDayRepository.save(day);
-
-                    // Eliminar JSON de ejercicios seleccionados
-                    selectedWorkoutExerciseService.deleteSelectedFile(day.getId());
-                }
-            }
+            workoutDayFinalizationService.finalizeInProgressDays(
+                    days,
+                    lastWorkout.getEndDate().atTime(23, 58, 59));
 
             for (WorkoutDay oldDay : days) {
                 WorkoutDay newDay = new WorkoutDay();
