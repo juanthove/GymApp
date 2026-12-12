@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import useRequireAuth from "../hooks/useRequireAuth";
 import { useDarkMode } from "../context/DarkModeContext";
@@ -8,8 +8,12 @@ import VideoLibraryIcon from "@mui/icons-material/VideoLibrary";
 import ImageIcon from "@mui/icons-material/Image";
 import FitnessCenterIcon from "@mui/icons-material/FitnessCenter";
 
+import SettingsAccessibilityIcon from "@mui/icons-material/SettingsAccessibility";
+import CheckBoxIcon from "@mui/icons-material/CheckBox";
+import CheckBoxOutlineBlankIcon from "@mui/icons-material/CheckBoxOutlineBlank";
+
 import backgroundImg from "../assets/gymproIcon.png";
-import { muscleLabels, typeLabels, typeOrder } from "../config/muscleConfig";
+import { muscleLabels, typeLabels, typeOrder, sortMuscles } from "../config/muscleConfig";
 import { normalizeText } from "../utils/stringUtils";
 
 import {
@@ -27,6 +31,7 @@ import {
   markAbdominalWorkoutDay,
   isAbdominalWorkoutDay,
   getWorkoutDayExercises,
+  updateWorkoutDayMuscles,
 } from "../services/workoutDayService";
 
 import {
@@ -68,6 +73,7 @@ import {
   Box,
   IconButton,
   InputAdornment,
+  Checkbox,
 } from "@mui/material";
 
 import GroupIcon from "@mui/icons-material/Group";
@@ -84,11 +90,23 @@ export default function ExerciseScreen() {
 
   //SELECTOR DE EJERCICIOS
   const [allExercises, setAllExercises] = useState([]);
+  const [availableExercises, setAvailableExercises] = useState([]);
+  const [workoutMuscles, setWorkoutMuscles] = useState([]);
+
+  const selectedMusclesExercises = useMemo(() => {
+    return availableExercises.filter((ex) => workoutMuscles.includes(ex.muscle));
+  }, [availableExercises, workoutMuscles]);
+
   const [displayedExercises, setDisplayedExercises] = useState([]);
   const [selectedExerciseIds, setSelectedExerciseIds] = useState([]);
+  const [workoutType, setWorkoutType] = useState(null);
+
   const [reps, setReps] = useState(null);
   const [selectedExercise, setSelectedExercise] = useState(null);
   const [isSelectionModalOpen, setIsSelectionModalOpen] = useState(false);
+  const [isMuscleSettingsOpen, setIsMuscleSettingsOpen] = useState(false);
+  const [draftMuscles, setDraftMuscles] = useState([]);
+
   const [showVideo, setShowVideo] = useState(false);
 
   const [weightModalOpen, setWeightModalOpen] = useState(false);
@@ -119,7 +137,7 @@ export default function ExerciseScreen() {
   const [filterMuscle, setFilterMuscle] = useState("ALL");
   const [filterName, setFilterName] = useState("");
 
-  const availableMuscles = ["ALL", ...Array.from(new Set(allExercises.map((ex) => ex.exerciseMuscle).filter(Boolean)))];
+  const availableMuscles = ["ALL", ...workoutMuscles];
 
   const [sets, setSets] = useState([
     [{ reps: "", weight: "", id: null }],
@@ -259,6 +277,35 @@ export default function ExerciseScreen() {
     setSets(result);
   };
 
+  const normalizeUserExercise = (userExercise) => ({
+    ...userExercise,
+    userExerciseId: userExercise.id,
+    exerciseId: userExercise.exerciseId,
+    exerciseName: userExercise.exerciseName,
+  });
+
+  const normalizeWorkoutExercise = (workoutExercise) => {
+    const userExercise = normalizeUserExercise(workoutExercise.userExercise);
+
+    return {
+      ...userExercise,
+
+      id: workoutExercise.id,
+      workoutExerciseId: workoutExercise.id,
+      workoutDayId: workoutExercise.workoutDayId,
+
+      // Orden dentro de la planilla
+      workoutOrder: workoutExercise.exerciseOrder,
+
+      comment: workoutExercise.comment,
+      usedWeight: workoutExercise.usedWeight,
+      completed: workoutExercise.completed,
+      nextWeight: workoutExercise.nextWeight,
+      selected: workoutExercise.selected,
+      lastPerformedDate: workoutExercise.lastPerformedDate,
+    };
+  };
+
   const loadData = async () => {
     try {
       const [abs, workoutDayData, userData] = await Promise.all([
@@ -273,13 +320,19 @@ export default function ExerciseScreen() {
 
       setReps(workoutDayData.reps ?? null);
 
-      const exercises = workoutDayData.exercises ?? [];
+      setWorkoutType(workoutDayData.type);
+      setWorkoutMuscles(workoutDayData.muscles ?? []);
+
+      const exercises = (workoutDayData.exercises ?? []).map(normalizeWorkoutExercise);
+
+      const available = (workoutDayData.availableExercises ?? []).map(normalizeUserExercise);
+
       setAllExercises(exercises);
+      setAvailableExercises(available);
 
       const alerts = workoutDayData.alerts ?? [];
       const selectedIds = workoutDayData.selectedExerciseIds ?? [];
 
-      // Convertir workoutExerciseId -> exerciseId
       const selectedExerciseIdsSet = new Set(
         exercises.filter((ex) => selectedIds.includes(ex.id)).map((ex) => ex.exerciseId),
       );
@@ -307,6 +360,39 @@ export default function ExerciseScreen() {
     }
   };
 
+  //CONFIG MUSCLES
+  const openMuscleSettings = () => {
+    setDraftMuscles([...workoutMuscles]);
+    setIsMuscleSettingsOpen(true);
+  };
+
+  const toggleMuscle = (muscle) => {
+    if (draftMuscles.includes(muscle) && isMuscleLocked(muscle)) {
+      return;
+    }
+
+    setDraftMuscles((prev) => (prev.includes(muscle) ? prev.filter((m) => m !== muscle) : [...prev, muscle]));
+  };
+
+  const handleConfirmMuscles = async () => {
+    await handleSaveMuscles(draftMuscles);
+    setIsMuscleSettingsOpen(false);
+  };
+
+  const isMuscleLocked = (muscle) => {
+    return allExercises.some((exercise) => selectedExerciseIds.includes(exercise.id) && exercise.muscle === muscle);
+  };
+
+  const handleSaveMuscles = async (muscles) => {
+    try {
+      await updateWorkoutDayMuscles(workoutDayId, muscles);
+
+      setWorkoutMuscles(muscles);
+    } catch (error) {
+      console.error("Error al actualizar los músculos:", error);
+    }
+  };
+
   const formatDateName = (dateString) => {
     if (!dateString) return "";
 
@@ -328,54 +414,91 @@ export default function ExerciseScreen() {
     return `${day}/${month}/${year}`;
   };
 
-  const filteredExercises = allExercises
+  const selectionExercises = workoutType === "FREE" ? selectedMusclesExercises : allExercises;
+
+  const filteredExercises = selectionExercises
     .filter((ex) => {
       if (isAbdominal && ex.type !== "ABDOMINAL") return false;
 
       if (filterType !== "ALL" && ex.type !== filterType) return false;
 
-      if (filterMuscle !== "ALL" && ex.exerciseMuscle !== filterMuscle) return false;
+      if (filterMuscle !== "ALL" && ex.muscle !== filterMuscle) return false;
 
-      if (filterName && !normalizeText(ex.exerciseName ?? ex.exercise?.name).includes(normalizeText(filterName))) {
+      if (filterName && !normalizeText(ex.exerciseName).includes(normalizeText(filterName))) {
         return false;
       }
 
       return true;
     })
     .sort((a, b) => {
-      const typeDifference = (typeOrder[a.type] ?? 99) - (typeOrder[b.type] ?? 99);
+      const typeDiff = (typeOrder[a.type] ?? 99) - (typeOrder[b.type] ?? 99);
 
-      if (typeDifference !== 0) return typeDifference;
+      if (typeDiff !== 0) return typeDiff;
 
-      return (a.order ?? 0) - (b.order ?? 0);
+      // Después respetar el orden correspondiente al tipo de entrenamiento
+      const orderA = workoutType === "FIXED" ? a.workoutOrder : a.exerciseOrder;
+
+      const orderB = workoutType === "FIXED" ? b.workoutOrder : b.exerciseOrder;
+
+      return (orderA ?? 0) - (orderB ?? 0);
     });
 
   const toggleSelectedExercise = async (ex) => {
-    const isSelected = selectedExerciseIds.includes(ex.id);
+    const isFree = workoutType === "FREE";
 
-    let newSelectedIds;
+    // En ambos casos selectedExerciseIds contiene WorkoutExercise.id.
+    // En FREE, ex.id es UserExercise.id, por eso buscamos el WorkoutExercise asociado.
+    const workoutExercise = isFree ? allExercises.find((item) => item.userExerciseId === ex.id) : ex;
 
+    const isSelected = isFree ? Boolean(workoutExercise) : selectedExerciseIds.includes(ex.id);
+
+    // DESELECCIONAR
     if (isSelected) {
-      await unmarkWorkoutExerciseSelected(workoutDayId, ex.id);
-      newSelectedIds = selectedExerciseIds.filter((id) => id !== ex.id);
-    } else {
-      await markWorkoutExerciseSelected(workoutDayId, ex.id);
-      newSelectedIds = [...selectedExerciseIds, ex.id];
+      const workoutExerciseId = workoutExercise.id;
+
+      // En FREE enviamos UserExercise.id para que el backend encuentre
+      // y elimine el WorkoutExercise asociado.
+      await unmarkWorkoutExerciseSelected(workoutDayId, workoutExerciseId);
+
+      const updatedIds = selectedExerciseIds.filter((id) => id !== workoutExerciseId);
+
+      setSelectedExerciseIds(updatedIds);
+
+      if (isFree) {
+        const updatedAll = allExercises.filter((item) => item.id !== workoutExerciseId);
+
+        setAllExercises(updatedAll);
+        setDisplayedExercises(updatedAll);
+      } else {
+        // FIXED: conservar el WorkoutExercise, solo deseleccionarlo.
+        setDisplayedExercises(allExercises.filter((item) => updatedIds.includes(item.id)));
+      }
+
+      return;
     }
 
-    const updatedAll = allExercises.map((item) => (item.id === ex.id ? { ...item, selected: !isSelected } : item));
+    // SELECCIONAR
+    if (isFree) {
+      const created = await markWorkoutExerciseSelected(workoutDayId, ex.id);
+      const normalized = normalizeWorkoutExercise(created);
 
-    //ESTADOS
-    setSelectedExerciseIds(newSelectedIds);
-    setAllExercises(updatedAll);
+      const updatedAll = [...allExercises, normalized];
+      const updatedIds = [...selectedExerciseIds, normalized.id];
 
-    //USAR ORDEN
-    const ordered = newSelectedIds.map((id) => updatedAll.find((ex) => ex.id === id)).filter(Boolean);
+      setAllExercises(updatedAll);
+      setSelectedExerciseIds(updatedIds);
+      setDisplayedExercises(updatedAll);
+    } else {
+      await markWorkoutExerciseSelected(workoutDayId, ex.id);
 
-    setDisplayedExercises(ordered);
+      const updatedIds = [...selectedExerciseIds, ex.id];
+
+      setSelectedExerciseIds(updatedIds);
+      setDisplayedExercises(allExercises.filter((item) => updatedIds.includes(item.id)));
+    }
   };
 
-  const toggleCompleteExercise = async (ex) => {
+  const toggleCompleteExercise = async (ex, usedWeight = null) => {
     if (!areSetsValid()) {
       setMessage("Tenés series incompletas");
       setMessageType("error");
@@ -397,7 +520,7 @@ export default function ExerciseScreen() {
     if (ex.completed) {
       updated = await uncompleteWorkoutExercise(ex.id);
     } else {
-      updated = await completeWorkoutExercise(ex.id, nextWeight);
+      updated = await completeWorkoutExercise(ex.id, usedWeight, nextWeight);
     }
 
     const updateItem = (item) => {
@@ -442,17 +565,18 @@ export default function ExerciseScreen() {
   const confirmCompleteWithWeight = async () => {
     if (!pendingExercise) return;
 
-    await toggleCompleteExercise(pendingExercise);
+    const usedWeight = Math.max(
+      0,
+      ...sets
+        .flat()
+        .map((s) => Number(s.weight))
+        .filter((w) => Number.isFinite(w) && w > 0),
+    );
 
-    const weights = sets
-      .flat()
-      .map((s) => Number(s.weight))
-      .filter((w) => !isNaN(w) && w > 0);
+    await toggleCompleteExercise(pendingExercise, usedWeight);
 
-    if (weights.length > 0) {
-      const maxWeight = Math.max(...weights);
-
-      await checkPersonalRecord(userId, pendingExercise.exerciseId, maxWeight);
+    if (usedWeight > 0) {
+      await checkPersonalRecord(userId, pendingExercise.exerciseId, usedWeight);
     }
 
     setWeightModalOpen(false);
@@ -959,7 +1083,7 @@ export default function ExerciseScreen() {
           </Box>
         </Box>
 
-        <Container maxWidth="sm" sx={{ mt: 6, mb: 15, zIndex: 2, position: "relative" }}>
+        <Container maxWidth="sm" sx={{ mt: 6, pb: 15, zIndex: 2, position: "relative" }}>
           <Stack spacing={2} alignItems="center">
             {selectedExerciseIds.length === 0 ? (
               <Typography
@@ -1128,7 +1252,7 @@ export default function ExerciseScreen() {
           <AnimatedDialog
             open={!!selectedExercise}
             onClose={handleCloseExerciseModal}
-            title={selectedExercise?.exercise?.name || selectedExercise?.exerciseName}
+            title={selectedExercise?.exerciseName ?? "Ejercicio"}
             maxWidth={false}
             titleSize="2rem"
             headerSx={{ py: { xs: 0.5, md: 1.5 } }}
@@ -1243,9 +1367,9 @@ export default function ExerciseScreen() {
                 />
               )}
 
-              {selectedExercise?.exerciseMuscle && (
+              {selectedExercise?.muscle && (
                 <MuscleChips
-                  muscles={[selectedExercise.exerciseMuscle]}
+                  muscles={[selectedExercise.muscle]}
                   size="medium"
                   chipSx={{
                     fontSize: "1.4rem",
@@ -1767,7 +1891,40 @@ export default function ExerciseScreen() {
           <AnimatedDialog
             open={isSelectionModalOpen}
             onClose={() => setIsSelectionModalOpen(false)}
-            title="Seleccionar ejercicios"
+            title={
+              <Stack direction="row" alignItems="center" spacing={2} sx={{ width: "100%" }}>
+                <Typography
+                  sx={{
+                    fontSize: "2rem",
+                    fontWeight: 700,
+                    color: "inherit",
+                    whiteSpace: "nowrap",
+                    flexShrink: 0,
+                    position: "relative",
+                    right: 10,
+                  }}
+                >
+                  Seleccionar ejercicios
+                </Typography>
+                <IconButton
+                  onClick={openMuscleSettings}
+                  sx={{
+                    color: darkMode ? "#f8fafc" : "#666",
+                    "&:hover": {
+                      backgroundColor: "transparent",
+                      color: darkMode ? "#fff" : "#000",
+                    },
+                    borderRadius: 2,
+                    p: 0.5,
+                    ml: -1.5,
+                    flexShrink: 0,
+                    visibility: workoutType === "FREE" ? "visible" : "hidden",
+                  }}
+                >
+                  <SettingsAccessibilityIcon sx={{ fontSize: 30 }} />
+                </IconButton>
+              </Stack>
+            }
             titleSize="2rem"
             headerSx={{ py: { xs: 0.4, md: 1.5 } }}
             maxWidth={false}
@@ -1852,7 +2009,24 @@ export default function ExerciseScreen() {
                     </Tabs>
                   </Box>
 
-                  <Box sx={{ display: "flex", justifyContent: "center" }}>
+                  <Box sx={{ display: "flex", justifyContent: "center", pl: 2 }}>
+                    <IconButton
+                      onClick={openMuscleSettings}
+                      sx={{
+                        color: darkMode ? "#f8fafc" : "#1976d2",
+                        "&:hover": {
+                          backgroundColor: "transparent",
+                          color: darkMode ? "#fff" : "#000",
+                        },
+                        borderRadius: 2,
+                        p: 0.5,
+                        ml: -1.5,
+                        flexShrink: 0,
+                        visibility: workoutType === "FREE" ? "visible" : "hidden",
+                      }}
+                    >
+                      <SettingsAccessibilityIcon sx={{ fontSize: 30 }} />
+                    </IconButton>
                     <Tabs
                       value={filterMuscle}
                       onChange={(e, val) => setFilterMuscle(val)}
@@ -1869,7 +2043,7 @@ export default function ExerciseScreen() {
                         },
                       }}
                     >
-                      {availableMuscles.map((muscle) => (
+                      {sortMuscles(availableMuscles).map((muscle) => (
                         <Tab
                           key={muscle}
                           value={muscle}
@@ -1883,7 +2057,12 @@ export default function ExerciseScreen() {
 
               <Stack spacing={1}>
                 {filteredExercises.map((ex) => {
-                  const isSelected = selectedExerciseIds.includes(ex.id);
+                  const isSelected =
+                    workoutType === "FREE"
+                      ? allExercises.some((item) => item.userExerciseId === ex.id)
+                      : selectedExerciseIds.includes(ex.id);
+
+                  const isCompleted = workoutType === "FIXED" && ex.completed;
 
                   return (
                     <Box
@@ -1912,7 +2091,7 @@ export default function ExerciseScreen() {
                           return;
                         }
 
-                        if (ex.completed) return;
+                        if (isCompleted) return;
 
                         toggleSelectedExercise(ex);
                       }}
@@ -1920,8 +2099,8 @@ export default function ExerciseScreen() {
                         p: 2,
                         borderRadius: 2,
                         border: `2px solid ${isSelected ? "#4caf50" : darkMode ? "rgba(148,163,184,0.35)" : "#ddd"}`,
-                        cursor: ex.completed ? "not-allowed" : "pointer",
-                        opacity: ex.completed ? 0.6 : 1,
+                        cursor: isCompleted ? "not-allowed" : "pointer",
+                        opacity: isCompleted ? 0.6 : 1,
                         backgroundColor: isSelected
                           ? darkMode
                             ? "rgba(76, 175, 80, 0.18)"
@@ -1991,7 +2170,7 @@ export default function ExerciseScreen() {
                           fontSize={{ xs: "1rem", md: "1.2rem" }}
                         >
                           {ex.type !== "ABDOMINAL" && `${typeLabels[ex.type]} | `}
-                          {muscleLabels[ex.exerciseMuscle]}
+                          {muscleLabels[ex.muscle]}
                         </Typography>
 
                         <Typography
@@ -2043,6 +2222,105 @@ export default function ExerciseScreen() {
               </Stack>
             </Box>
             <ScrollToTopButton scrollContainerRef={exerciseListRef} bottom={220} right={45} />
+          </AnimatedDialog>
+
+          {/* MODAL MUSCULOS */}
+
+          {/* MODAL CONFIGURACIÓN DE MÚSCULOS */}
+          <AnimatedDialog
+            open={isMuscleSettingsOpen}
+            onClose={() => setIsMuscleSettingsOpen(false)}
+            title="Músculos del día"
+            titleSize="2rem"
+            headerSx={{ py: { xs: 0.4, md: 1.5 } }}
+            maxWidth={false}
+            paperSx={{
+              width: { xs: "95%", md: "80%" },
+              maxWidth: "600px",
+              backgroundColor: darkMode ? "#0f172a" : "#fff",
+              color: darkMode ? "#f8fafc" : "#111827",
+            }}
+            actions={
+              <Button
+                fullWidth
+                variant="contained"
+                onClick={handleConfirmMuscles}
+                sx={{
+                  mt: 1,
+                  fontSize: "1.2rem",
+                  fontWeight: 700,
+                  py: 1.2,
+                  background: "linear-gradient(145deg, #c35aff, #ba20e9)",
+                }}
+              >
+                Seleccionar músculos
+              </Button>
+            }
+          >
+            <Stack spacing={1} sx={{ p: 1 }}>
+              {Object.entries(muscleLabels).map(([muscle, label]) => {
+                const selected = draftMuscles.includes(muscle);
+
+                return (
+                  <Box
+                    key={muscle}
+                    onClick={() => toggleMuscle(muscle)}
+                    sx={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      px: 2,
+                      py: 1,
+                      borderRadius: 2,
+                      cursor: "pointer",
+                      border: selected
+                        ? "1px solid rgba(236,32,32,0.7)"
+                        : darkMode
+                          ? "1px solid rgba(148,163,184,0.2)"
+                          : "1px solid #ddd",
+                      backgroundColor: selected ? "rgba(236,32,32,0.15)" : darkMode ? "rgba(255,255,255,0.04)" : "#fff",
+                    }}
+                  >
+                    <Typography
+                      sx={{
+                        fontSize: "1.3rem",
+                        fontWeight: selected ? 700 : 500,
+                        color:
+                          draftMuscles.includes(muscle) && isMuscleLocked(muscle)
+                            ? darkMode
+                              ? "#64748b"
+                              : "#575757"
+                            : "inherit",
+                      }}
+                    >
+                      {label}
+                    </Typography>
+
+                    <Checkbox
+                      checked={selected}
+                      disabled={draftMuscles.includes(muscle) && isMuscleLocked(muscle)}
+                      onChange={() => toggleMuscle(muscle)}
+                      onClick={(e) => e.stopPropagation()}
+                      icon={<CheckBoxOutlineBlankIcon />}
+                      checkedIcon={<CheckBoxIcon />}
+                      sx={{
+                        color: darkMode ? "#94a3b8" : "#777",
+                        "&.Mui-checked": {
+                          color: "#ec2020",
+                        },
+                        "& .MuiSvgIcon-root": {
+                          fontSize: 32,
+                        },
+                        "&.Mui-disabled": {
+                          color: darkMode ? "#f16744" : "#ff2020",
+                          opacity: 0.45,
+                        },
+                      }}
+                    />
+                  </Box>
+                );
+              })}
+            </Stack>
           </AnimatedDialog>
 
           {/* DESCRIPCION EJERCICIOS */}

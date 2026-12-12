@@ -18,12 +18,12 @@ public class WorkoutExercise {
     private WorkoutDay workoutDay;
 
     @ManyToOne
-    @JoinColumn(name = "exercise_id")
-    private Exercise exercise;
+    @JoinColumn(name = "user_exercise_id", nullable = false)
+    private UserExercise userExercise;
 
     private Integer exerciseOrder;
 
-    private Double weight;
+    private Double usedWeight;
 
     private boolean completed = false;
 

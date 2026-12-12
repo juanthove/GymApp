@@ -23,6 +23,9 @@ public class Workout {
 
     private LocalDate endDate;
 
+    @Enumerated(EnumType.STRING)
+    private WorkoutType type;
+
     @ManyToOne
     @JoinColumn(name = "user_id")
     @JsonIgnore

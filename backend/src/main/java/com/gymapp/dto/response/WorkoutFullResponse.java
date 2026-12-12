@@ -4,6 +4,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import com.gymapp.model.MuscleType;
+import com.gymapp.model.WorkoutType;
+
 import java.util.Set;
 
 public record WorkoutFullResponse(
@@ -12,6 +14,7 @@ public record WorkoutFullResponse(
         Integer reps,
         LocalDate startDate,
         LocalDate endDate,
+        WorkoutType type,
         Long userId,
         List<DayItem> days) {
     public record DayItem(
@@ -29,6 +32,7 @@ public record WorkoutFullResponse(
 
     public record ExerciseItem(
             Long id,
+            Long userExerciseId,
             Long exerciseId,
             String exerciseName,
             Integer order,

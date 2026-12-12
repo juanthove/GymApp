@@ -19,9 +19,11 @@ public interface WorkoutExerciseRepository extends JpaRepository<WorkoutExercise
 
     void deleteByWorkoutDayId(Long workoutDayId);
 
-    List<WorkoutExercise> findByWorkoutDayIdAndExercise_TypeOrderByExerciseOrder(Long workoutDayId, ExerciseType type);
+    List<WorkoutExercise> findByWorkoutDayIdAndUserExercise_Exercise_TypeOrderByExerciseOrder(
+            Long workoutDayId, ExerciseType type);
 
-    List<WorkoutExercise> findByWorkoutDayIdAndExercise_TypeNotOrderByExerciseOrder(Long dayId, ExerciseType type);
+    List<WorkoutExercise> findByWorkoutDayIdAndUserExercise_Exercise_TypeNotOrderByExerciseOrder(
+            Long dayId, ExerciseType type);
 
     List<WorkoutExercise> findByWorkoutDayOrderByExerciseOrder(WorkoutDay day);
 
@@ -29,32 +31,32 @@ public interface WorkoutExerciseRepository extends JpaRepository<WorkoutExercise
 
     @Query("""
                 SELECT
-                    e.exercise.id,
+                    e.userExercise.exercise.id,
                     MAX(e.workoutDay.startedAt)
                 FROM WorkoutExercise e
                 WHERE e.workoutDay.workout.user.id = :userId
                     AND e.completed = true
-                GROUP BY e.exercise.id
+                GROUP BY e.userExercise.exercise.id
             """)
     List<Object[]> findLastPerformedDatesByUser(@Param("userId") Long userId);
 
     @Query("""
-                SELECT we.exercise.id, MAX(wd.startedAt)
+                SELECT we.userExercise.exercise.id, MAX(wd.startedAt)
                 FROM WorkoutExercise we
                 JOIN we.workoutDay wd
                 JOIN wd.workout w
                 WHERE w.id = :workoutId
                   AND we.completed = true
                   AND wd.id <> :currentDayId
-                  AND we.exercise.id IN :exerciseIds
-                GROUP BY we.exercise.id
+                  AND we.userExercise.exercise.id IN :exerciseIds
+                GROUP BY we.userExercise.exercise.id
             """)
     List<Object[]> findLastCompletedDates(
             @Param("workoutId") Long workoutId,
             @Param("currentDayId") Long currentDayId,
             @Param("exerciseIds") List<Long> exerciseIds);
 
-    List<WorkoutExercise> findByWorkoutDayWorkoutIdAndExerciseId(
+    List<WorkoutExercise> findByWorkoutDayWorkoutIdAndUserExercise_ExerciseId(
             Long workoutId,
             Long exerciseId);
 }

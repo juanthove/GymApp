@@ -2,6 +2,7 @@
 package com.gymapp.service;
 
 import com.gymapp.dto.request.UserExerciseRequest;
+import com.gymapp.dto.response.ExerciseForUserResponse;
 import com.gymapp.dto.response.UserExerciseResponse;
 import com.gymapp.exception.ResourceNotFoundException;
 import com.gymapp.model.Exercise;
@@ -24,6 +25,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.Comparator;
 
 @Service
 @RequiredArgsConstructor
@@ -40,31 +42,12 @@ public class UserExerciseServiceImpl implements UserExerciseService {
         userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
 
-        List<Exercise> exercises = exerciseRepository.findAllByOrder();
-
-        Map<Long, UserExercise> userExercises = userExerciseRepository
-                .findByUserId(userId)
+        return userExerciseRepository.findByUserId(userId)
                 .stream()
-                .collect(Collectors.toMap(
-                        ue -> ue.getExercise().getId(),
-                        Function.identity()));
-
-        return exercises.stream()
-                .map(exercise -> {
-
-                    UserExercise userExercise = userExercises.get(exercise.getId());
-
-                    return new UserExerciseResponse(
-                            userExercise != null ? userExercise.getId() : null,
-                            exercise.getId(),
-                            exercise.getName(),
-                            exercise.getMuscle() != null
-                                    ? exercise.getMuscle().toString()
-                                    : null,
-                            userExercise != null
-                                    ? userExercise.getWeight()
-                                    : null);
-                })
+                .sorted(Comparator.comparing(
+                        ue -> ue.getExercise().getExerciseOrder(),
+                        Comparator.nullsLast(Comparator.naturalOrder())))
+                .map(this::toResponse)
                 .toList();
     }
 
@@ -172,6 +155,35 @@ public class UserExerciseServiceImpl implements UserExerciseService {
                 .toList();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<ExerciseForUserResponse> getAllExercisesForUser(Long userId) {
+
+        userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
+
+        List<Exercise> exercises = exerciseRepository.findAllByOrder();
+
+        Map<Long, UserExercise> userExercises = userExerciseRepository
+                .findByUserId(userId)
+                .stream()
+                .collect(Collectors.toMap(
+                        ue -> ue.getExercise().getId(),
+                        Function.identity()));
+
+        return exercises.stream()
+                .map(exercise -> {
+                    UserExercise userExercise = userExercises.get(exercise.getId());
+
+                    return new ExerciseForUserResponse(
+                            exercise.getId(),
+                            exercise.getName(),
+                            exercise.getExerciseOrder(),
+                            userExercise != null ? userExercise.getWeight() : null);
+                })
+                .toList();
+    }
+
     private UserExerciseResponse toResponse(UserExercise userExercise) {
 
         Exercise exercise = userExercise.getExercise();
@@ -180,9 +192,14 @@ public class UserExerciseServiceImpl implements UserExerciseService {
                 userExercise.getId(),
                 exercise.getId(),
                 exercise.getName(),
-                exercise.getMuscle() != null
-                        ? exercise.getMuscle().toString()
-                        : null,
-                userExercise.getWeight());
+                exercise.getMuscle(),
+                exercise.getType(),
+                exercise.getMode(),
+                exercise.getExerciseOrder(),
+                userExercise.getWeight(),
+                exercise.getDescription(),
+                exercise.getImage(),
+                exercise.getVideo(),
+                exercise.getIcon());
     }
 }

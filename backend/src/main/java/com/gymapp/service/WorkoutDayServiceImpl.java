@@ -4,6 +4,7 @@ import com.gymapp.dto.request.WorkoutDayRequest;
 import com.gymapp.dto.response.ExerciseAlertResponse;
 import com.gymapp.dto.response.RuleAlertResponse;
 import com.gymapp.dto.response.TrainingSummaryResponse;
+import com.gymapp.dto.response.UserExerciseResponse;
 import com.gymapp.dto.response.WorkoutDayCountResponse;
 import com.gymapp.dto.response.WorkoutDayExercisesResponse;
 import com.gymapp.dto.response.WorkoutDayResponse;
@@ -14,13 +15,13 @@ import com.gymapp.exception.ResourceNotFoundException;
 import com.gymapp.model.User;
 import com.gymapp.model.Exercise;
 import com.gymapp.model.ExerciseReminderRule;
-import com.gymapp.model.ExerciseType;
-import com.gymapp.model.ExerciseMode;
 import com.gymapp.model.Granularity;
 import com.gymapp.model.MuscleType;
 import com.gymapp.model.Workout;
 import com.gymapp.model.WorkoutDay;
 import com.gymapp.model.WorkoutExercise;
+import com.gymapp.model.WorkoutType;
+import com.gymapp.model.UserExercise;
 import com.gymapp.repository.ExerciseReminderRuleRepository;
 import com.gymapp.repository.WorkoutDayRepository;
 import com.gymapp.repository.WorkoutRepository;
@@ -28,14 +29,18 @@ import com.gymapp.repository.WorkoutExerciseRepository;
 import com.gymapp.repository.templates.WorkoutTemplateDayRepository;
 import com.gymapp.repository.projection.WorkoutDayCountProjection;
 import com.gymapp.repository.UserRepository;
+import com.gymapp.repository.UserExerciseRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -45,6 +50,7 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.Map;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -53,6 +59,7 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.Objects;
+import java.util.Set;
 
 @Service
 public class WorkoutDayServiceImpl implements WorkoutDayService {
@@ -72,9 +79,6 @@ public class WorkoutDayServiceImpl implements WorkoutDayService {
     private SelectedWorkoutExerciseService selectedWorkoutExerciseService;
 
     @Autowired
-    private MuscleService muscleService;
-
-    @Autowired
     private WorkoutSetService workoutSetService;
 
     @Autowired
@@ -91,6 +95,9 @@ public class WorkoutDayServiceImpl implements WorkoutDayService {
 
     @Autowired
     private WorkoutTemplateDayRepository workoutTemplateDayRepository;
+
+    @Autowired
+    private UserExerciseRepository userExerciseRepository;
 
     @Override
     public List<WorkoutDayResponse> getAllWorkoutDays() {
@@ -249,9 +256,27 @@ public class WorkoutDayServiceImpl implements WorkoutDayService {
     }
 
     @Override
+    @Transactional
     public WorkoutDayResponse completeWorkoutDay(Long id) {
         WorkoutDay day = workoutDayRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Workout day not found"));
+
+        // Obtener ejercicios del día
+        List<WorkoutExercise> exercises = workoutExerciseRepository
+                .findByWorkoutDayIdOrderByExerciseOrder(id);
+
+        // Actualizar los pesos de los ejercicios del usuario
+        for (WorkoutExercise exercise : exercises) {
+
+            if (exercise.isCompleted() && exercise.getNextWeight() != null) {
+
+                UserExercise userExercise = exercise.getUserExercise();
+                userExercise.setWeight(exercise.getNextWeight());
+
+                userExerciseRepository.save(userExercise);
+            }
+        }
+
         day.setFinishedAt(LocalDateTime.now());
 
         // Eliminar json con ejercicios seleccionados
@@ -296,56 +321,80 @@ public class WorkoutDayServiceImpl implements WorkoutDayService {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public WorkoutDayExercisesResponse getWorkoutDayExercises(Long dayId) {
-
         WorkoutDay day = workoutDayRepository.findById(dayId)
                 .orElseThrow(() -> new ResourceNotFoundException("WorkoutDay not found"));
 
-        Integer reps = null;
-        if (day.getWorkout() != null) {
-            reps = day.getWorkout().getReps();
-        }
+        Workout workout = day.getWorkout();
+        Integer reps = workout.getReps();
+        WorkoutType type = workout.getType();
+        Long userId = workout.getUser().getId();
 
-        List<Long> selectedIds = selectedWorkoutExerciseService.getSelectedIds(dayId);
-
-        // Traer ejercicios una sola vez
         List<WorkoutExercise> exercises = workoutExerciseRepository
                 .findByWorkoutDayIdOrderByExerciseOrder(dayId);
 
-        // Obtengo todos los exerciseId
-        List<Long> exerciseIds = exercises.stream()
-                .map(ex -> ex.getExercise().getId())
-                .distinct()
-                .toList();
+        List<UserExerciseResponse> availableExercises = List.of();
+        List<Long> exerciseIds;
 
-        // Query que obtiene última fecha realizada
-        List<Object[]> rows = workoutExerciseRepository.findLastCompletedDates(
-                day.getWorkout().getId(),
-                dayId,
-                exerciseIds);
+        if (type == WorkoutType.FIXED) {
+            // FIXED: los ejercicios ya están incluidos en exercises
+            exerciseIds = exercises.stream()
+                    .map(ex -> ex.getUserExercise().getExercise().getId())
+                    .distinct()
+                    .toList();
 
-        // Map<exerciseId, lastPerformedDate>
-        Map<Long, LocalDate> lastPerformedMap = rows.stream()
-                .collect(Collectors.toMap(
-                        row -> (Long) row[0],
-                        row -> ((LocalDateTime) row[1]).toLocalDate()));
+        } else {
+            // FREE: devolver todos los ejercicios del usuario para poder seleccionarlos
+            List<UserExercise> userExercises = userExerciseRepository
+                    .findByUserIdOrderByExerciseExerciseOrderAsc(userId);
 
-        var exerciseResponses = exercises.stream()
+            availableExercises = userExercises.stream()
+                    .map(this::toUserExerciseResponse)
+                    .toList();
+
+            // Para las alertas, utilizar únicamente los músculos seleccionados
+            exerciseIds = userExercises.stream()
+                    .filter(ue -> day.getMuscles()
+                            .contains(ue.getExercise().getMuscle()))
+                    .map(ue -> ue.getExercise().getId())
+                    .distinct()
+                    .toList();
+        }
+
+        Map<Long, LocalDate> lastPerformedMap = Map.of();
+
+        if (!exerciseIds.isEmpty()) {
+            List<Object[]> rows = workoutExerciseRepository.findLastCompletedDates(
+                    workout.getId(), dayId, exerciseIds);
+
+            lastPerformedMap = rows.stream()
+                    .collect(Collectors.toMap(
+                            row -> (Long) row[0],
+                            row -> ((LocalDateTime) row[1]).toLocalDate()));
+        }
+
+        Map<Long, LocalDate> finalLastPerformedMap = lastPerformedMap;
+
+        List<WorkoutExerciseResponse> exerciseResponses = exercises.stream()
                 .map(ex -> toWorkoutExerciseResponse(
                         ex,
-                        lastPerformedMap.get(ex.getExercise().getId())))
+                        finalLastPerformedMap.get(
+                                ex.getUserExercise().getExercise().getId())))
                 .toList();
 
-        // Obtener las alertas
-        Long userId = day.getWorkout().getUser().getId();
-
         List<RuleAlertResponse> alerts = buildRuleAlerts(userId, exerciseIds);
+
+        List<Long> selectedIds = selectedWorkoutExerciseService.getSelectedIds(dayId);
 
         return new WorkoutDayExercisesResponse(
                 dayId,
                 reps,
-                selectedIds,
+                type,
+                day.getMuscles(),
+                availableExercises,
                 exerciseResponses,
+                selectedIds,
                 alerts);
     }
 
@@ -548,30 +597,98 @@ public class WorkoutDayServiceImpl implements WorkoutDayService {
         return result;
     }
 
-    private WorkoutExerciseResponse toWorkoutExerciseResponse(WorkoutExercise exercise, LocalDate lastPerformedDate) {
-        Long dayId = exercise.getWorkoutDay() != null ? exercise.getWorkoutDay().getId() : null;
-        Long exerciseId = exercise.getExercise() != null ? exercise.getExercise().getId() : null;
-        String exerciseName = exercise.getExercise() != null ? exercise.getExercise().getName() : null;
-        MuscleType exerciseMuscle = exercise.getExercise() != null ? exercise.getExercise().getMuscle() : null;
-        String description = exercise.getExercise() != null ? exercise.getExercise().getDescription() : null;
-        String image = exercise.getExercise() != null ? exercise.getExercise().getImage() : null;
-        String video = exercise.getExercise() != null ? exercise.getExercise().getVideo() : null;
-        String icon = exercise.getExercise() != null ? exercise.getExercise().getIcon() : null;
+    @Override
+    @Transactional
+    public WorkoutDayResponse updateWorkoutDayMuscles(Long id, Set<MuscleType> muscles) {
+        WorkoutDay day = workoutDayRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Día de entrenamiento no encontrado"));
 
-        boolean selected = dayId != null && exercise.getId() != null
-                && selectedWorkoutExerciseService.isSelected(dayId, exercise.getId());
-        ExerciseType type = exercise.getExercise() != null ? exercise.getExercise().getType() : null;
-        ExerciseMode mode = exercise.getExercise() != null ? exercise.getExercise().getMode() : null;
-        return new WorkoutExerciseResponse(exercise.getId(), dayId, exerciseId, exerciseName, exerciseMuscle, type,
-                mode,
-                exercise.getExerciseOrder(), exercise.getWeight(), description, exercise.getComment(),
-                exercise.isCompleted(),
-                exercise.getNextWeight(), image, video, icon, selected, lastPerformedDate);
+        if (day.getFinishedAt() != null) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "No se pueden modificar los músculos de un día completado");
+        }
+
+        if (muscles == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Debe proporcionar una lista de músculos");
+        }
+
+        List<WorkoutExercise> exercises = workoutExerciseRepository.findByWorkoutDayIdOrderByExerciseOrder(id);
+
+        for (WorkoutExercise exercise : exercises) {
+            MuscleType exerciseMuscle = exercise.getUserExercise()
+                    .getExercise()
+                    .getMuscle();
+
+            if (!muscles.contains(exerciseMuscle)) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "No se puede quitar un músculo que tiene ejercicios asociados");
+            }
+        }
+
+        day.setMuscles(new HashSet<>(muscles));
+
+        workoutDayRepository.save(day);
+
+        return toResponse(day);
+    }
+
+    private WorkoutExerciseResponse toWorkoutExerciseResponse(
+            WorkoutExercise workoutExercise,
+            LocalDate lastPerformedDate) {
+
+        Long dayId = workoutExercise.getWorkoutDay() != null
+                ? workoutExercise.getWorkoutDay().getId()
+                : null;
+
+        UserExerciseResponse userExerciseResponse = workoutExercise.getUserExercise() != null
+                ? toUserExerciseResponse(workoutExercise.getUserExercise())
+                : null;
+
+        boolean selected = dayId != null
+                && workoutExercise.getId() != null
+                && selectedWorkoutExerciseService.isSelected(
+                        dayId,
+                        workoutExercise.getId());
+
+        return new WorkoutExerciseResponse(
+                workoutExercise.getId(),
+                dayId,
+                workoutExercise.getExerciseOrder(),
+                workoutExercise.getComment(),
+                workoutExercise.getUsedWeight(),
+                workoutExercise.isCompleted(),
+                workoutExercise.getNextWeight(),
+                selected,
+                lastPerformedDate,
+                userExerciseResponse);
+    }
+
+    private UserExerciseResponse toUserExerciseResponse(UserExercise userExercise) {
+
+        Exercise exercise = userExercise.getExercise();
+
+        return new UserExerciseResponse(
+                userExercise.getId(),
+                exercise.getId(),
+                exercise.getName(),
+                exercise.getMuscle(),
+                exercise.getType(),
+                exercise.getMode(),
+                exercise.getExerciseOrder(),
+                userExercise.getWeight(),
+                exercise.getDescription(),
+                exercise.getImage(),
+                exercise.getVideo(),
+                exercise.getIcon());
     }
 
     private WorkoutDayResponse toResponse(WorkoutDay day) {
         Long workoutId = day.getWorkout() != null ? day.getWorkout().getId() : null;
-        return new WorkoutDayResponse(day.getId(), day.getName(), muscleService.getMusclesFromWorkoutDay(day),
+        return new WorkoutDayResponse(day.getId(), day.getName(), day.getMuscles(),
                 day.getDayOrder(),
                 day.getMuscleImage(), day.isAbdominal(), day.getStartedAt(), day.getFinishedAt(), day.getStatus(),
                 workoutId);

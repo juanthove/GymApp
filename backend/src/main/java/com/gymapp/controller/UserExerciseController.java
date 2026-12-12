@@ -1,6 +1,7 @@
 package com.gymapp.controller;
 
 import com.gymapp.dto.request.UserExerciseRequest;
+import com.gymapp.dto.response.ExerciseForUserResponse;
 import com.gymapp.dto.response.UserExerciseResponse;
 import com.gymapp.service.UserExerciseService;
 
@@ -54,5 +55,12 @@ public class UserExerciseController {
 
         return ResponseEntity.ok(
                 userExerciseService.saveUserExercises(userId, requests));
+    }
+
+    @GetMapping("/user/{userId}/all")
+    public List<ExerciseForUserResponse> getAllExercisesForUser(
+            @PathVariable Long userId) {
+
+        return userExerciseService.getAllExercisesForUser(userId);
     }
 }

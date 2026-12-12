@@ -85,7 +85,6 @@ export default function PRCard({ row }) {
             height: { xs: 170, md: 210 },
             objectFit: "contain",
             opacity: darkMode ? 0.9 : 1,
-            filter: "drop-shadow(0 3px 5px rgba(0,0,0,0.18))",
             pointerEvents: "none",
           }}
         />

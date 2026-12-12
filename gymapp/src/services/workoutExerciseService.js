@@ -4,31 +4,31 @@ export async function getWorkoutExercises(workoutDayId) {
   return apiRequest(`/api/workout-exercises/day/${workoutDayId}`);
 }
 
-export async function completeWorkoutExercise(id, nextWeight) {
+export async function completeWorkoutExercise(id, usedWeight, nextWeight) {
   return apiRequest(`/api/workout-exercises/${id}/complete`, {
     method: "PATCH",
-    body: JSON.stringify({ nextWeight }),
+    body: JSON.stringify({ usedWeight, nextWeight }),
     headers: {
-      "Content-Type": "application/json"
-    }
+      "Content-Type": "application/json",
+    },
   });
 }
 
 export async function uncompleteWorkoutExercise(id) {
   return apiRequest(`/api/workout-exercises/${id}/uncomplete`, {
-    method: "PATCH"
+    method: "PATCH",
   });
 }
 
 export async function markWorkoutExerciseSelected(workoutDayId, workoutExerciseId) {
   return apiRequest(`/api/workout-exercises/day/${workoutDayId}/exercise/${workoutExerciseId}/select`, {
-    method: "POST"
+    method: "POST",
   });
 }
 
 export async function unmarkWorkoutExerciseSelected(workoutDayId, workoutExerciseId) {
   return apiRequest(`/api/workout-exercises/day/${workoutDayId}/exercise/${workoutExerciseId}/unselect`, {
-    method: "POST"
+    method: "POST",
   });
 }
 

@@ -10,6 +10,8 @@ public interface UserExerciseRepository extends JpaRepository<UserExercise, Long
 
     List<UserExercise> findByUserId(Long userId);
 
+    List<UserExercise> findByUserIdOrderByExerciseExerciseOrderAsc(Long userId);
+
     Optional<UserExercise> findByUserIdAndExerciseId(
             Long userId,
             Long exerciseId);

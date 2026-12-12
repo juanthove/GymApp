@@ -1,7 +1,13 @@
 package com.gymapp.model.templates;
 
-import jakarta.persistence.*;
+import com.gymapp.model.WorkoutType;
 
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
 @Entity
 @Table(name = "workout_template")
 public class WorkoutTemplate {
@@ -15,36 +21,6 @@ public class WorkoutTemplate {
     @Column(length = 1000)
     private String description;
 
-    public WorkoutTemplate() {
-    }
-
-    public WorkoutTemplate(String name, String description) {
-        this.name = name;
-        this.description = description;
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public String getDescription() {
-        return description;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    public void setDescription(String description) {
-        this.description = description;
-    }
+    @Enumerated(EnumType.STRING)
+    private WorkoutType type;
 }
-

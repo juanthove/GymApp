@@ -1,6 +1,7 @@
 package com.gymapp.service;
 
 import com.gymapp.dto.request.UserExerciseRequest;
+import com.gymapp.dto.response.ExerciseForUserResponse;
 import com.gymapp.dto.response.UserExerciseResponse;
 
 import java.util.List;
@@ -20,4 +21,6 @@ public interface UserExerciseService {
     void deleteUserExercise(Long id);
 
     List<UserExerciseResponse> saveUserExercises(Long userId, List<UserExerciseRequest> requests);
+
+    List<ExerciseForUserResponse> getAllExercisesForUser(Long userId);
 }

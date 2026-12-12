@@ -70,3 +70,8 @@ export const modeLabels = {
   DUMBBEL: "Mancuernas",
   UNILATERAL: "Unilateral",
 };
+
+export const muscleOrder = Object.keys(muscleLabels);
+
+export const sortMuscles = (muscles = []) =>
+  [...muscles].sort((a, b) => muscleOrder.indexOf(a) - muscleOrder.indexOf(b));

@@ -10,7 +10,6 @@ import org.springframework.core.io.*;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
-import com.gymapp.service.MuscleService;
 
 import java.io.IOException;
 import java.nio.file.*;
@@ -23,13 +22,9 @@ public class WorkoutTemplateDayServiceImpl implements WorkoutTemplateDayService 
     private WorkoutTemplateDayRepository repo;
 
     @Autowired
-    private MuscleService muscleService;
-
-    @Autowired
     private WorkoutDayRepository workoutDayRepository;
 
     private final Path path = Paths.get("uploads/day");
-    
 
     @Override
     public WorkoutTemplateDayResponse setMuscleImage(Long id, MultipartFile file) throws IOException {
@@ -114,11 +109,10 @@ public class WorkoutTemplateDayServiceImpl implements WorkoutTemplateDayService 
         return new WorkoutTemplateDayResponse(
                 d.getId(),
                 d.getName(),
-                muscleService.getMusclesFromTemplateDay(d),
+                d.getMuscles(),
                 d.getDayOrder(),
                 d.getMuscleImage(),
-                d.getTemplate().getId()
-        );
+                d.getTemplate().getId());
     }
 
     public void deleteImageByFilename(String filename) throws IOException {

@@ -3,6 +3,8 @@
 package com.gymapp.model;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
 
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -28,6 +30,12 @@ public class WorkoutDay {
     private LocalDateTime startedAt;
 
     private LocalDateTime finishedAt;
+
+    @ElementCollection
+    @CollectionTable(name = "workout_day_muscles", joinColumns = @JoinColumn(name = "workout_day_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "muscle")
+    private Set<MuscleType> muscles = new HashSet<>();
 
     @ManyToOne
     @JoinColumn(name = "workout_id")

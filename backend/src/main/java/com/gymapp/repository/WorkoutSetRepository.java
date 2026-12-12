@@ -42,7 +42,8 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
                     SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)) AS weekly_volume
                 FROM workout_set ws
                 JOIN workout_exercise we ON ws.workout_exercise_id = we.id
-                JOIN exercise e ON we.exercise_id = e.id
+                JOIN user_exercise ue ON we.user_exercise_id = ue.id
+                JOIN exercise e ON ue.exercise_id = e.id
                 WHERE ws.user_id = :userId
                 GROUP BY e.muscle, week_start
             ),
@@ -65,7 +66,8 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
                     SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)) AS weekly_volume
                 FROM workout_set ws
                 JOIN workout_exercise we ON ws.workout_exercise_id = we.id
-                JOIN exercise e ON we.exercise_id = e.id
+                JOIN user_exercise ue ON we.user_exercise_id = ue.id
+                JOIN exercise e ON ue.exercise_id = e.id
                 WHERE ws.user_id = :userId
                     AND (
                         CAST(:from AS timestamp) IS NULL
@@ -103,16 +105,17 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
                     WHEN 'CHEST' THEN 0
                     WHEN 'BACK' THEN 1
                     WHEN 'SHOULDERS' THEN 2
-                    WHEN 'BICEPS' THEN 3
-                    WHEN 'TRICEPS' THEN 4
-                    WHEN 'FOREARMS' THEN 5
-                    WHEN 'QUADRICEPS' THEN 6
-                    WHEN 'GLUTES' THEN 7
-                    WHEN 'HAMSTRINGS' THEN 8
-                    WHEN 'ADDUCTORS' THEN 9
-                    WHEN 'ABDUCTORS' THEN 10
-                    WHEN 'CALVES' THEN 11
-                    WHEN 'ABDOMINALS' THEN 12
+                    WHEN 'TRAPS' THEN 3
+                    WHEN 'BICEPS' THEN 4
+                    WHEN 'TRICEPS' THEN 5
+                    WHEN 'FOREARMS' THEN 6
+                    WHEN 'QUADRICEPS' THEN 7
+                    WHEN 'GLUTES' THEN 8
+                    WHEN 'HAMSTRINGS' THEN 9
+                    WHEN 'ADDUCTORS' THEN 10
+                    WHEN 'ABDUCTORS' THEN 11
+                    WHEN 'CALVES' THEN 12
+                    WHEN 'ABDOMINALS' THEN 13
                     ELSE 999
                 END
             """, nativeQuery = true)
@@ -130,8 +133,10 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
             FROM workout_set ws
             JOIN workout_exercise we
                 ON ws.workout_exercise_id = we.id
+            JOIN user_exercise ue
+                ON we.user_exercise_id = ue.id
             JOIN exercise e
-                ON we.exercise_id = e.id
+                ON ue.exercise_id = e.id
             WHERE ws.user_id = :userId
                 AND (
                     CAST(:from AS timestamp) IS NULL
@@ -154,32 +159,34 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
 
     // Obtener volumen por musculos de un workoutDay
     @Query(value = """
-                SELECT
-                    e.muscle,
-                    SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)) AS total_volume
-                FROM workout_set ws
-                JOIN workout_exercise we ON ws.workout_exercise_id = we.id
-                JOIN exercise e ON we.exercise_id = e.id
-                WHERE we.workout_day_id = :dayId
-                    AND ws.user_id = :userId
-                GROUP BY e.muscle
-                ORDER BY
-                    CASE e.muscle
-                        WHEN 'CHEST' THEN 0
-                        WHEN 'BACK' THEN 1
-                        WHEN 'SHOULDERS' THEN 2
-                        WHEN 'BICEPS' THEN 3
-                        WHEN 'TRICEPS' THEN 4
-                        WHEN 'FOREARMS' THEN 5
-                        WHEN 'QUADRICEPS' THEN 6
-                        WHEN 'GLUTES' THEN 7
-                        WHEN 'HAMSTRINGS' THEN 8
-                        WHEN 'ADDUCTORS' THEN 9
-                        WHEN 'ABDUCTORS' THEN 10
-                        WHEN 'CALVES' THEN 11
-                        WHEN 'ABDOMINALS' THEN 12
-                        ELSE 999
-                    END
+            SELECT
+                e.muscle,
+                SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)) AS total_volume
+            FROM workout_set ws
+            JOIN workout_exercise we ON ws.workout_exercise_id = we.id
+            JOIN user_exercise ue ON we.user_exercise_id = ue.id
+            JOIN exercise e ON ue.exercise_id = e.id
+            WHERE we.workout_day_id = :dayId
+                AND ws.user_id = :userId
+            GROUP BY e.muscle
+            ORDER BY
+                CASE e.muscle
+                    WHEN 'CHEST' THEN 0
+                    WHEN 'BACK' THEN 1
+                    WHEN 'SHOULDERS' THEN 2
+                    WHEN 'TRAPS' THEN 3
+                    WHEN 'BICEPS' THEN 4
+                    WHEN 'TRICEPS' THEN 5
+                    WHEN 'FOREARMS' THEN 6
+                    WHEN 'QUADRICEPS' THEN 7
+                    WHEN 'GLUTES' THEN 8
+                    WHEN 'HAMSTRINGS' THEN 9
+                    WHEN 'ADDUCTORS' THEN 10
+                    WHEN 'ABDUCTORS' THEN 11
+                    WHEN 'CALVES' THEN 12
+                    WHEN 'ABDOMINALS' THEN 13
+                    ELSE 999
+                END
             """, nativeQuery = true)
     List<Object[]> findVolumeByDayId(
             @Param("userId") Long userId,
@@ -227,7 +234,8 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
                 SELECT ws
                 FROM WorkoutSet ws
                 JOIN FETCH ws.workoutExercise we
-                JOIN FETCH we.exercise e
+                JOIN FETCH we.userExercise ue
+                JOIN FETCH ue.exercise e
                 WHERE we.workoutDay.id = :dayId
             """)
     List<WorkoutSet> findByWorkoutDayId(Long dayId);
@@ -250,7 +258,7 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
                 JOIN ws.workoutExercise we
                 JOIN we.workoutDay wd
                 WHERE ws.user.id = :userId
-                AND we.exercise.muscle = :muscle
+                AND we.userExercise.exercise.muscle = :muscle
                 AND wd.id <> :workoutDayId
             """)
     Double sumVolumeByMuscle(Long userId, MuscleType muscle, Long workoutDayId);
@@ -262,7 +270,7 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
                 JOIN ws.workoutExercise we
                 JOIN we.workoutDay wd
                 WHERE ws.user.id = :userId
-                AND we.exercise.id IN :exerciseIds
+                AND we.userExercise.exercise.id IN :exerciseIds
                 AND wd.id <> :workoutDayId
             """)
     Double sumVolumeByExercises(Long userId, List<Long> exerciseIds, Long workoutDayId);
@@ -277,21 +285,23 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
 
     // Obtiene todos los sets de un usuario agrupado por musculo
     @Query("""
-                SELECT we.exercise.muscle, COALESCE(SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)), 0)
+                SELECT we.userExercise.exercise.muscle,
+                       COALESCE(SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)), 0)
                 FROM WorkoutSet ws
                 JOIN ws.workoutExercise we
                 WHERE ws.user.id = :userId
-                GROUP BY we.exercise.muscle
+                GROUP BY we.userExercise.exercise.muscle
             """)
     List<Object[]> sumVolumeGroupedByMuscle(Long userId);
 
     // Obtiene todos los sets de un usuario agrupado por ejercicio
     @Query("""
-                SELECT we.exercise.id, COALESCE(SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)), 0)
+                SELECT we.userExercise.exercise.id,
+                       COALESCE(SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)), 0)
                 FROM WorkoutSet ws
                 JOIN ws.workoutExercise we
                 WHERE ws.user.id = :userId
-                GROUP BY we.exercise.id
+                GROUP BY we.userExercise.exercise.id
             """)
     List<Object[]> sumVolumeGroupedByExercise(Long userId);
 
@@ -305,20 +315,22 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
 
     // Obtener el volumen total de un musculo agrupado por usuario
     @Query("""
-                SELECT ws.user.id, COALESCE(SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)), 0)
+                SELECT ws.user.id,
+                       COALESCE(SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)), 0)
                 FROM WorkoutSet ws
                 JOIN ws.workoutExercise we
-                WHERE we.exercise.muscle = :muscle
+                WHERE we.userExercise.exercise.muscle = :muscle
                 GROUP BY ws.user.id
             """)
     List<Object[]> sumVolumeByMuscleGroupedByUser(MuscleType muscle);
 
     // Obtener el volumen total de la lista de ejercicios agrupado por usuario
     @Query("""
-                SELECT ws.user.id, COALESCE(SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)),0)
+                SELECT ws.user.id,
+                       COALESCE(SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)), 0)
                 FROM WorkoutSet ws
                 JOIN ws.workoutExercise we
-                WHERE we.exercise.id IN :exerciseIds
+                WHERE we.userExercise.exercise.id IN :exerciseIds
                 GROUP BY ws.user.id
             """)
     List<Object[]> sumVolumeByExercisesGroupedByUser(List<Long> exerciseIds);
@@ -358,8 +370,10 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
             FROM workout_set ws
             JOIN workout_exercise we
                 ON ws.workout_exercise_id = we.id
+            JOIN user_exercise ue
+                ON we.user_exercise_id = ue.id
             JOIN exercise e
-                ON we.exercise_id = e.id
+                ON ue.exercise_id = e.id
             WHERE ws.user_id = :userId
               AND e.muscle = :muscle
               AND ws.performed_at >= COALESCE(
@@ -387,8 +401,10 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
             FROM workout_set ws
             JOIN workout_exercise we
                 ON ws.workout_exercise_id = we.id
+            JOIN user_exercise ue
+                ON we.user_exercise_id = ue.id
             WHERE ws.user_id = :userId
-              AND we.exercise_id IN (:exerciseIds)
+              AND ue.exercise_id IN (:exerciseIds)
               AND ws.performed_at >= COALESCE(
                   CAST(:from AS timestamp),
                   CAST('-infinity' AS timestamp)
@@ -438,8 +454,10 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
             FROM workout_set ws
             JOIN workout_exercise we
                 ON ws.workout_exercise_id = we.id
+            JOIN user_exercise ue
+                ON we.user_exercise_id = ue.id
             JOIN exercise e
-                ON we.exercise_id = e.id
+                ON ue.exercise_id = e.id
             WHERE e.muscle = :muscle
               AND ws.performed_at >= COALESCE(
                   CAST(:from AS timestamp),
@@ -468,7 +486,9 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
             FROM workout_set ws
             JOIN workout_exercise we
                 ON ws.workout_exercise_id = we.id
-            WHERE we.exercise_id IN (:exerciseIds)
+            JOIN user_exercise ue
+                ON we.user_exercise_id = ue.id
+            WHERE ue.exercise_id IN (:exerciseIds)
               AND ws.performed_at >= COALESCE(
                   CAST(:from AS timestamp),
                   CAST('-infinity' AS timestamp)
@@ -506,71 +526,14 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
     // ELiminar todos los sets de un ejercicio
     void deleteByWorkoutExerciseId(Long workoutExerciseId);
 
-    // Obtener los pesos de los ejercicios de un usuario utilizando el current
-    // workout y si no los workout sets
+    // Obtener los pesos actuales de los ejercicios de un usuario desde UserExercise
     @Query(value = """
-            WITH current_weights AS (
-                SELECT
-                    we.exercise_id,
-                    MAX(GREATEST(
-                        COALESCE(we.weight, 0),
-                        COALESCE(we.next_weight, 0)
-                    )) AS weight
-                FROM users u
-                JOIN workout_day wd
-                    ON wd.workout_id = u.current_workout_id
-                JOIN workout_exercise we
-                    ON we.workout_day_id = wd.id
-                WHERE u.id = :userId
-                  AND we.exercise_id IN (:exerciseIds)
-                GROUP BY we.exercise_id
-            ),
-
-            historical_by_date AS (
-                SELECT
-                    we.exercise_id,
-                    CAST(ws.performed_at AS date) AS performed_date,
-                    MAX(ws.weight) AS weight
-                FROM workout_set ws
-                JOIN workout_exercise we
-                    ON we.id = ws.workout_exercise_id
-                WHERE ws.user_id = :userId
-                  AND we.exercise_id IN (:exerciseIds)
-                  AND ws.performed_at IS NOT NULL
-                  AND NOT EXISTS (
-                      SELECT 1
-                      FROM current_weights cw
-                      WHERE cw.exercise_id = we.exercise_id
-                  )
-                GROUP BY
-                    we.exercise_id,
-                    CAST(ws.performed_at AS date)
-            ),
-
-            ranked_history AS (
-                SELECT
-                    exercise_id,
-                    weight,
-                    ROW_NUMBER() OVER (
-                        PARTITION BY exercise_id
-                        ORDER BY performed_date DESC
-                    ) AS rn
-                FROM historical_by_date
-            )
-
             SELECT
-                e.id AS "exerciseId",
-                CASE
-                    WHEN cw.exercise_id IS NOT NULL THEN cw.weight
-                    ELSE rh.weight
-                END AS weight
-            FROM exercise e
-            LEFT JOIN current_weights cw
-                ON cw.exercise_id = e.id
-            LEFT JOIN ranked_history rh
-                ON rh.exercise_id = e.id
-               AND rh.rn = 1
-            WHERE e.id IN (:exerciseIds)
+                ue.exercise_id AS "exerciseId",
+                ue.weight AS weight
+            FROM user_exercise ue
+            WHERE ue.user_id = :userId
+              AND ue.exercise_id IN (:exerciseIds)
             """, nativeQuery = true)
     List<ExerciseWeightProjection> findWeightsToSync(
             @Param("userId") Long userId,

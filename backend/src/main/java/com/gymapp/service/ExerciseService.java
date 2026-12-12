@@ -19,11 +19,11 @@ public interface ExerciseService {
     ExerciseResponse getExerciseById(Long id);
 
     ExerciseResponse createExercise(String name, String description, ExerciseType type, ExerciseMode mode,
-            MuscleType muscle, Integer exerciseOrder,
+            MuscleType muscle,
             MultipartFile image, MultipartFile video, MultipartFile icon) throws IOException;
 
     ExerciseResponse updateExercise(Long id, String name, String description, ExerciseType type, ExerciseMode mode,
-            MuscleType muscle, Integer exerciseOrder,
+            MuscleType muscle,
             MultipartFile image, MultipartFile video, MultipartFile icon,
             Boolean deleteImage, Boolean deleteVideo, Boolean deleteIcon) throws IOException;
 

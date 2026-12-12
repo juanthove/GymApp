@@ -50,10 +50,11 @@ public class WorkoutExerciseController {
     }
 
     @PatchMapping("/{id}/complete")
-    public WorkoutExerciseResponse completeWorkoutExercise(@PathVariable Long id, 
-        @RequestBody(required = false) Map<String, Double> body) {
+    public WorkoutExerciseResponse completeWorkoutExercise(@PathVariable Long id,
+            @RequestBody(required = false) Map<String, Double> body) {
+        Double usedWeight = body != null ? body.get("usedWeight") : null;
         Double nextWeight = body != null ? body.get("nextWeight") : null;
-        return workoutExerciseService.completeWorkoutExercise(id, nextWeight);
+        return workoutExerciseService.completeWorkoutExercise(id, usedWeight, nextWeight);
     }
 
     @PatchMapping("/{id}/uncomplete")
@@ -62,8 +63,10 @@ public class WorkoutExerciseController {
     }
 
     @PostMapping("/day/{dayId}/exercise/{exerciseId}/select")
-    public void markWorkoutExerciseSelected(@PathVariable Long dayId, @PathVariable Long exerciseId) {
-        workoutExerciseService.markWorkoutExerciseSelected(dayId, exerciseId);
+    public WorkoutExerciseResponse markWorkoutExerciseSelected(
+            @PathVariable Long dayId,
+            @PathVariable Long exerciseId) {
+        return workoutExerciseService.markWorkoutExerciseSelected(dayId, exerciseId);
     }
 
     @PostMapping("/day/{dayId}/exercise/{exerciseId}/unselect")

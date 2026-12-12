@@ -1,7 +1,16 @@
 package com.gymapp.model.templates;
 
-import jakarta.persistence.*;
+import java.util.HashSet;
+import java.util.Set;
 
+import com.gymapp.model.MuscleType;
+
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
 @Entity
 public class WorkoutTemplateDay {
 
@@ -13,49 +22,15 @@ public class WorkoutTemplateDay {
 
     private Integer dayOrder;
 
-    private String muscleImage; //Imagen del cuerpo con los musculos
+    private String muscleImage; // Imagen del cuerpo con los musculos
+
+    @ElementCollection
+    @CollectionTable(name = "workout_template_day_muscles", joinColumns = @JoinColumn(name = "workout_template_day_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "muscle")
+    private Set<MuscleType> muscles = new HashSet<>();
 
     @ManyToOne
     @JoinColumn(name = "template_id")
     private WorkoutTemplate template;
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    public Integer getDayOrder() {
-        return dayOrder;
-    }
-
-    public void setDayOrder(Integer dayOrder) {
-        this.dayOrder = dayOrder;
-    }
-
-    public String getMuscleImage() {
-        return muscleImage;
-    }
-
-    public void setMuscleImage(String muscleImage) {
-        this.muscleImage = muscleImage;
-    }
-
-    public WorkoutTemplate getTemplate() {
-        return template;
-    }
-
-    public void setTemplate(WorkoutTemplate template) {
-        this.template = template;
-    }
 }
