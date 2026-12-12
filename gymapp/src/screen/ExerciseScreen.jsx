@@ -1891,40 +1891,7 @@ export default function ExerciseScreen() {
           <AnimatedDialog
             open={isSelectionModalOpen}
             onClose={() => setIsSelectionModalOpen(false)}
-            title={
-              <Stack direction="row" alignItems="center" spacing={2} sx={{ width: "100%" }}>
-                <Typography
-                  sx={{
-                    fontSize: "2rem",
-                    fontWeight: 700,
-                    color: "inherit",
-                    whiteSpace: "nowrap",
-                    flexShrink: 0,
-                    position: "relative",
-                    right: 10,
-                  }}
-                >
-                  Seleccionar ejercicios
-                </Typography>
-                <IconButton
-                  onClick={openMuscleSettings}
-                  sx={{
-                    color: darkMode ? "#f8fafc" : "#666",
-                    "&:hover": {
-                      backgroundColor: "transparent",
-                      color: darkMode ? "#fff" : "#000",
-                    },
-                    borderRadius: 2,
-                    p: 0.5,
-                    ml: -1.5,
-                    flexShrink: 0,
-                    visibility: workoutType === "FREE" ? "visible" : "hidden",
-                  }}
-                >
-                  <SettingsAccessibilityIcon sx={{ fontSize: 30 }} />
-                </IconButton>
-              </Stack>
-            }
+            title="Seleccionar ejercicios"
             titleSize="2rem"
             headerSx={{ py: { xs: 0.4, md: 1.5 } }}
             maxWidth={false}
@@ -2009,24 +1976,26 @@ export default function ExerciseScreen() {
                     </Tabs>
                   </Box>
 
-                  <Box sx={{ display: "flex", justifyContent: "center", pl: 2 }}>
-                    <IconButton
-                      onClick={openMuscleSettings}
-                      sx={{
-                        color: darkMode ? "#f8fafc" : "#1976d2",
-                        "&:hover": {
-                          backgroundColor: "transparent",
-                          color: darkMode ? "#fff" : "#000",
-                        },
-                        borderRadius: 2,
-                        p: 0.5,
-                        ml: -1.5,
-                        flexShrink: 0,
-                        visibility: workoutType === "FREE" ? "visible" : "hidden",
-                      }}
-                    >
-                      <SettingsAccessibilityIcon sx={{ fontSize: 30 }} />
-                    </IconButton>
+                  <Box sx={{ display: "flex", justifyContent: "center", pl: workoutType === "FREE" ? 2 : 0 }}>
+                    {workoutType === "FREE" && (
+                      <IconButton
+                        onClick={openMuscleSettings}
+                        sx={{
+                          color: darkMode ? "#f8fafc" : "#1976d2",
+                          "&:hover": {
+                            backgroundColor: "transparent",
+                            color: darkMode ? "#fff" : "#000",
+                          },
+                          borderRadius: 2,
+                          p: 0.5,
+                          ml: -1.5,
+                          flexShrink: 0,
+                          visibility: workoutType === "FREE" ? "visible" : "hidden",
+                        }}
+                      >
+                        <SettingsAccessibilityIcon sx={{ fontSize: 30 }} />
+                      </IconButton>
+                    )}
                     <Tabs
                       value={filterMuscle}
                       onChange={(e, val) => setFilterMuscle(val)}
