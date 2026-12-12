@@ -5,6 +5,8 @@ import { useDarkMode } from "../context/DarkModeContext";
 
 import backgroundImg from "../assets/gymproIcon.png";
 
+import { sortMuscles } from "../config/muscleConfig";
+
 import { getUserById, getCurrentWorkout, logoutUser, configRegisterSets } from "../services/userService";
 import { getWorkoutById } from "../services/workoutService";
 import {
@@ -675,7 +677,12 @@ export default function WorkoutScreen() {
                   <GymCard
                     key={day.id}
                     title={day.name}
-                    subtitle={<MuscleChips muscles={day.muscles} chipSx={{ fontWeight: 600, fontSize: "1.05rem" }} />}
+                    subtitle={
+                      <MuscleChips
+                        muscles={sortMuscles(day.muscles)}
+                        chipSx={{ fontWeight: 600, fontSize: "1.05rem" }}
+                      />
+                    }
                     onClick={() => handleDayClick(day)}
                     onPointerDown={(e) => handleDayPressStart(e, day)}
                     onPointerMove={handleDayMove}
@@ -769,7 +776,7 @@ export default function WorkoutScreen() {
           >
             <Box display="flex" flexDirection="column" alignItems="center" textAlign="center" gap={2}>
               <MuscleChips
-                muscles={selectedDay?.muscles}
+                muscles={sortMuscles(selectedDay?.muscles)}
                 chipSx={{
                   fontWeight: 600,
                   fontSize: "1.4rem",

@@ -15,7 +15,7 @@ import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
 import SignalCellularAltIcon from "@mui/icons-material/SignalCellularAlt";
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
 
-import MonitorWeightIcon from "@mui/icons-material/MonitorWeight";
+import PinIcon from "@mui/icons-material/Pin";
 
 import PrimaryButton from "../components/PrimaryButton";
 
@@ -39,7 +39,7 @@ export default function AdminScreen() {
     {
       title: "Pesos de Usuarios",
       description: "Configurar pesos de los ejercicios",
-      icon: <MonitorWeightIcon sx={{ fontSize: 80 }} />,
+      icon: <PinIcon sx={{ fontSize: 80 }} />,
       route: "/admin/user-exercises",
     },
     {

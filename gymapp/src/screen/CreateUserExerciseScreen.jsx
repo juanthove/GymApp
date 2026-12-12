@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import useRequireAuth from "../hooks/useRequireAuth";
 import useSnackbar from "../hooks/useSnackbar";
 
@@ -7,7 +7,7 @@ import backgroundImg from "../assets/gymproIcon.png";
 import { normalizeText } from "../utils/stringUtils";
 
 import { getUsers } from "../services/userService";
-import { getUserExercises, saveUserExercises } from "../services/userExerciseService";
+import { getAllExercisesForUser, saveUserExercises } from "../services/userExerciseService";
 
 import {
   Container,
@@ -25,8 +25,6 @@ import {
 import BackButton from "../components/BackButton";
 import AppSnackbar from "../components/AppSnackbar";
 
-import { syncWorkoutWeights } from "../services/workoutService"; //ELIMINAR
-
 export default function CreateUserExerciseScreen() {
   useRequireAuth();
 
@@ -35,6 +33,9 @@ export default function CreateUserExerciseScreen() {
   const [userExercises, setUserExercises] = useState([]);
 
   const { message, messageType, showMessage, clearMessage } = useSnackbar();
+
+  const weightRefs = useRef([]);
+  const [missingWeightIds, setMissingWeightIds] = useState([]);
 
   useEffect(() => {
     loadUsers();
@@ -51,16 +52,19 @@ export default function CreateUserExerciseScreen() {
 
   const loadUserExercises = async (userId) => {
     try {
-      const data = await getUserExercises(userId);
+      const data = await getAllExercisesForUser(userId);
       setUserExercises(data);
     } catch (error) {
       console.error("Error al cargar los ejercicios:", error);
+      showMessage("Error al cargar los ejercicios", "error");
     }
   };
 
   const handleUserChange = async (value) => {
     setSelectedUser(value);
     setUserExercises([]);
+    setMissingWeightIds([]);
+    weightRefs.current = [];
 
     if (value) {
       await loadUserExercises(value.id);
@@ -69,20 +73,39 @@ export default function CreateUserExerciseScreen() {
 
   const handleWeightChange = (exerciseId, weight) => {
     setUserExercises((prev) =>
-      prev.map((exercise) => (exercise.exerciseId === exerciseId ? { ...exercise, weight } : exercise)),
+      prev.map((exercise) => (exercise.id === exerciseId ? { ...exercise, weight } : exercise)),
     );
+
+    if (weight !== "" && weight !== null && Number.isFinite(Number(weight))) {
+      setMissingWeightIds((prev) => prev.filter((id) => id !== exerciseId));
+    }
   };
 
   const handleSave = async () => {
     try {
-      const exercisesToSave = userExercises.map((exercise) => ({
-        exerciseId: exercise.exerciseId,
-        weight: exercise.weight === "" || exercise.weight === null ? null : Number(exercise.weight),
-      }));
+      const exercisesToSave = userExercises
+        .filter(
+          (exercise) =>
+            exercise.weight !== "" &&
+            exercise.weight !== null &&
+            exercise.weight !== undefined &&
+            Number.isFinite(Number(exercise.weight)),
+        )
+        .map((exercise) => ({
+          exerciseId: exercise.id,
+          weight: Number(exercise.weight),
+        }));
+
+      if (exercisesToSave.length === 0) {
+        showMessage("Ingresá el peso de al menos un ejercicio.", "warning");
+        return;
+      }
 
       await saveUserExercises(selectedUser.id, exercisesToSave);
 
       await loadUserExercises(selectedUser.id);
+
+      setMissingWeightIds([]);
 
       showMessage("Cambios guardados correctamente", "success");
     } catch (error) {
@@ -90,33 +113,41 @@ export default function CreateUserExerciseScreen() {
     }
   };
 
-  //ELIMINAR
-  const handleSyncWeights = async () => {
-    try {
-      const exerciseIds = userExercises.map((exercise) => exercise.exerciseId);
-
-      const weights = await syncWorkoutWeights(selectedUser.id, exerciseIds);
-
-      setUserExercises((prev) =>
-        prev.map((exercise) => {
-          const syncedWeight = weights.find((item) => item.exerciseId === exercise.exerciseId);
-
-          if (!syncedWeight || syncedWeight.weight == null) {
-            return exercise;
-          }
-
-          return {
-            ...exercise,
-            weight: syncedWeight.weight,
-          };
-        }),
+  // Comprueba si hay pesos faltantes
+  const handleCheckWeights = () => {
+    const missingExercises = userExercises
+      .map((exercise, index) => ({
+        ...exercise,
+        order: index + 1,
+      }))
+      .filter(
+        (exercise) =>
+          exercise.weight === null ||
+          exercise.weight === "" ||
+          exercise.weight === undefined ||
+          !Number.isFinite(Number(exercise.weight)),
       );
 
-      showMessage("Pesos sincronizados correctamente", "success");
-    } catch (error) {
-      console.error("Error al sincronizar los pesos:", error);
-      showMessage("Error al sincronizar los pesos", "error");
+    setMissingWeightIds(missingExercises.map((exercise) => exercise.id));
+
+    if (missingExercises.length === 0) {
+      showMessage("No falta ningún peso", "success");
+      return;
     }
+
+    const maxNames = 3;
+
+    const missingNames = missingExercises
+      .slice(0, maxNames)
+      .map((exercise) => `${exercise.order}. ${exercise.name}`)
+      .join(", ");
+
+    const remaining = missingExercises.length - maxNames;
+
+    const message =
+      remaining > 0 ? `Faltan pesos en: ${missingNames} y ${remaining} más.` : `Faltan pesos en: ${missingNames}.`;
+
+    showMessage(message, "warning");
   };
 
   return (
@@ -205,7 +236,12 @@ export default function CreateUserExerciseScreen() {
                 <Typography variant="h6">Ejercicios</Typography>
 
                 {userExercises.map((exercise, index) => (
-                  <Card key={exercise.exerciseId}>
+                  <Card
+                    key={exercise.id}
+                    sx={{
+                      border: missingWeightIds.includes(exercise.id) ? "2px solid #d32f2f" : "1px solid transparent",
+                    }}
+                  >
                     <CardContent>
                       <Stack direction="row" alignItems="center" spacing={2}>
                         <Typography
@@ -223,15 +259,28 @@ export default function CreateUserExerciseScreen() {
                             minWidth: 0,
                           }}
                         >
-                          {exercise.exerciseName}
+                          {exercise.name}
                         </Typography>
 
                         <TextField
+                          inputRef={(el) => (weightRefs.current[index] = el)}
                           type="number"
                           label="Peso"
                           size="small"
                           value={exercise.weight ?? ""}
-                          onChange={(e) => handleWeightChange(exercise.exerciseId, e.target.value)}
+                          onChange={(e) => handleWeightChange(exercise.id, e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+
+                              const nextInput = weightRefs.current[index + 1];
+
+                              if (nextInput) {
+                                nextInput.focus();
+                                nextInput.select();
+                              }
+                            }
+                          }}
                           sx={{ width: 110 }}
                           inputProps={{ min: 0, step: "any" }}
                         />
@@ -242,26 +291,19 @@ export default function CreateUserExerciseScreen() {
               </Stack>
             )}
           </Stack>
-          {/*{selectedUser && (
-            <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 3 }}>
-              <Button variant="contained" color="success" onClick={handleSave}>
-                Guardar pesos
-              </Button>
-            </Box>
-          )}*/}
 
-          {/*ELIMINAR*/}
+          {/* BOTONES */}
           {selectedUser && (
             <Box
               sx={{
                 display: "flex",
-                justifyContent: "flex-end",
+                justifyContent: "space-between",
                 gap: 2,
                 mt: 3,
               }}
             >
-              <Button variant="outlined" onClick={handleSyncWeights}>
-                Sincronizar pesos
+              <Button variant="outlined" onClick={handleCheckWeights}>
+                Comprobar pesos
               </Button>
 
               <Button variant="contained" color="success" onClick={handleSave}>

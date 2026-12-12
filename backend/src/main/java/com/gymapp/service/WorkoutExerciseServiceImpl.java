@@ -1,15 +1,16 @@
 package com.gymapp.service;
 
 import com.gymapp.dto.request.WorkoutExerciseRequest;
+import com.gymapp.dto.response.UserExerciseResponse;
 import com.gymapp.dto.response.WorkoutExerciseResponse;
 import com.gymapp.exception.ResourceNotFoundException;
-import com.gymapp.model.Exercise;
 import com.gymapp.model.ExerciseType;
-import com.gymapp.model.ExerciseMode;
-import com.gymapp.model.MuscleType;
+import com.gymapp.model.Exercise;
+import com.gymapp.model.UserExercise;
 import com.gymapp.model.WorkoutDay;
 import com.gymapp.model.WorkoutExercise;
-import com.gymapp.repository.ExerciseRepository;
+import com.gymapp.model.WorkoutType;
+import com.gymapp.repository.UserExerciseRepository;
 import com.gymapp.repository.WorkoutDayRepository;
 import com.gymapp.repository.WorkoutExerciseRepository;
 import com.gymapp.repository.WorkoutSetRepository;
@@ -30,7 +31,7 @@ public class WorkoutExerciseServiceImpl implements WorkoutExerciseService {
     private WorkoutDayRepository workoutDayRepository;
 
     @Autowired
-    private ExerciseRepository exerciseRepository;
+    private UserExerciseRepository userExerciseRepository;
 
     @Autowired
     private SelectedWorkoutExerciseService selectedWorkoutExerciseService;
@@ -56,7 +57,7 @@ public class WorkoutExerciseServiceImpl implements WorkoutExerciseService {
 
         if (day.isAbdominal()) {
             return workoutExerciseRepository
-                    .findByWorkoutDayIdAndExercise_TypeOrderByExerciseOrder(dayId, ExerciseType.ABDOMINAL)
+                    .findByWorkoutDayIdAndUserExercise_Exercise_TypeOrderByExerciseOrder(dayId, ExerciseType.ABDOMINAL)
                     .stream().map(this::toResponse).toList();
         }
         return workoutExerciseRepository.findByWorkoutDayIdOrderByExerciseOrder(dayId)
@@ -67,13 +68,12 @@ public class WorkoutExerciseServiceImpl implements WorkoutExerciseService {
     public WorkoutExerciseResponse createWorkoutExercise(WorkoutExerciseRequest request) {
         WorkoutDay day = workoutDayRepository.findById(request.workoutDayId())
                 .orElseThrow(() -> new ResourceNotFoundException("WorkoutDay not found"));
-        Exercise exercise = exerciseRepository.findById(request.exerciseId())
+        UserExercise userExercise = userExerciseRepository.findById(request.userExerciseId())
                 .orElseThrow(() -> new ResourceNotFoundException("Exercise not found"));
         WorkoutExercise workoutExercise = new WorkoutExercise();
         workoutExercise.setWorkoutDay(day);
-        workoutExercise.setExercise(exercise);
+        workoutExercise.setUserExercise(userExercise);
         workoutExercise.setExerciseOrder(request.exerciseOrder());
-        workoutExercise.setWeight(request.weight());
         workoutExercise.setComment(request.comment());
         return toResponse(workoutExerciseRepository.save(workoutExercise));
     }
@@ -84,70 +84,40 @@ public class WorkoutExerciseServiceImpl implements WorkoutExerciseService {
                 .orElseThrow(() -> new ResourceNotFoundException("WorkoutExercise not found"));
         WorkoutDay day = workoutDayRepository.findById(request.workoutDayId())
                 .orElseThrow(() -> new ResourceNotFoundException("WorkoutDay not found"));
-        Exercise exercise = exerciseRepository.findById(request.exerciseId())
+        UserExercise userExercise = userExerciseRepository.findById(request.userExerciseId())
                 .orElseThrow(() -> new ResourceNotFoundException("Exercise not found"));
         workoutExercise.setWorkoutDay(day);
-        workoutExercise.setExercise(exercise);
+        workoutExercise.setUserExercise(userExercise);
         workoutExercise.setExerciseOrder(request.exerciseOrder());
-        workoutExercise.setWeight(request.weight());
         workoutExercise.setComment(request.comment());
         return toResponse(workoutExerciseRepository.save(workoutExercise));
     }
 
     @Override
     public void deleteWorkoutExercise(Long id) {
+        workoutExerciseRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("WorkoutExercise not found"));
+
+        // Elimina los sets del ejercicio
+        workoutSetRepository.deleteByWorkoutExerciseId(id);
+
+        // Elimina el ejercicio
         workoutExerciseRepository.deleteById(id);
     }
 
+    // Completa el workout exercise colocando completed, usedWeight y nextWeight
     @Override
-    public WorkoutExerciseResponse completeWorkoutExercise(Long id, Double nextWeight) {
+    public WorkoutExerciseResponse completeWorkoutExercise(
+            Long id, Double usedWeight, Double nextWeight) {
 
-        WorkoutExercise completedExercise = workoutExerciseRepository.findById(id)
+        WorkoutExercise exercise = workoutExerciseRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Exercise not found"));
 
-        completedExercise.setCompleted(true);
-        completedExercise.setNextWeight(nextWeight);
+        exercise.setCompleted(true);
+        exercise.setUsedWeight(usedWeight);
+        exercise.setNextWeight(nextWeight);
 
-        workoutExerciseRepository.save(completedExercise);
-
-        Long workoutId = completedExercise.getWorkoutDay()
-                .getWorkout()
-                .getId();
-
-        Long exerciseId = completedExercise.getExercise()
-                .getId();
-
-        List<WorkoutExercise> exercises = workoutExerciseRepository.findByWorkoutDayWorkoutIdAndExerciseId(
-                workoutId,
-                exerciseId);
-
-        for (WorkoutExercise exercise : exercises) {
-
-            if (exercise.getId().equals(completedExercise.getId())) {
-                continue;
-            }
-
-            if (exercise.isCompleted()) {
-
-                Double currentNextWeight = exercise.getNextWeight();
-
-                if (currentNextWeight == null || nextWeight > currentNextWeight) {
-                    exercise.setNextWeight(nextWeight);
-                }
-
-            } else {
-
-                Double currentWeight = exercise.getWeight();
-
-                if (currentWeight == null || nextWeight > currentWeight) {
-                    exercise.setWeight(nextWeight);
-                }
-            }
-        }
-
-        workoutExerciseRepository.saveAll(exercises);
-
-        return toResponse(completedExercise);
+        return toResponse(workoutExerciseRepository.save(exercise));
     }
 
     @Override
@@ -156,39 +126,143 @@ public class WorkoutExerciseServiceImpl implements WorkoutExerciseService {
                 .orElseThrow(() -> new ResourceNotFoundException("Exercise not found"));
         exercise.setCompleted(false);
         exercise.setNextWeight(null);
+        exercise.setUsedWeight(null);
+
         return toResponse(workoutExerciseRepository.save(exercise));
     }
 
-    private WorkoutExerciseResponse toResponse(WorkoutExercise exercise) {
-        Long dayId = exercise.getWorkoutDay() != null ? exercise.getWorkoutDay().getId() : null;
-        Long exerciseId = exercise.getExercise() != null ? exercise.getExercise().getId() : null;
-        String exerciseName = exercise.getExercise() != null ? exercise.getExercise().getName() : null;
-        MuscleType exerciseMuscle = exercise.getExercise() != null ? exercise.getExercise().getMuscle() : null;
-        String description = exercise.getExercise() != null ? exercise.getExercise().getDescription() : null;
-        String image = exercise.getExercise() != null ? exercise.getExercise().getImage() : null;
-        String video = exercise.getExercise() != null ? exercise.getExercise().getVideo() : null;
-        String icon = exercise.getExercise() != null ? exercise.getExercise().getIcon() : null;
-        boolean selected = dayId != null && exercise.getId() != null
-                && selectedWorkoutExerciseService.isSelected(dayId, exercise.getId());
-        ExerciseType type = exercise.getExercise() != null ? exercise.getExercise().getType() : null;
-        ExerciseMode mode = exercise.getExercise() != null ? exercise.getExercise().getMode() : null;
-        return new WorkoutExerciseResponse(exercise.getId(), dayId, exerciseId, exerciseName, exerciseMuscle, type,
-                mode,
-                exercise.getExerciseOrder(), exercise.getWeight(), description, exercise.getComment(),
-                exercise.isCompleted(),
-                exercise.getNextWeight(), image, video, icon, selected, null);
+    private WorkoutExerciseResponse toResponse(WorkoutExercise workoutExercise) {
+
+        Long dayId = workoutExercise.getWorkoutDay() != null
+                ? workoutExercise.getWorkoutDay().getId()
+                : null;
+
+        UserExerciseResponse userExerciseResponse = null;
+
+        if (workoutExercise.getUserExercise() != null) {
+            UserExercise userExercise = workoutExercise.getUserExercise();
+
+            Exercise exercise = userExercise.getExercise();
+
+            userExerciseResponse = new UserExerciseResponse(
+                    userExercise.getId(),
+                    exercise.getId(),
+                    exercise.getName(),
+                    exercise.getMuscle(),
+                    exercise.getType(),
+                    exercise.getMode(),
+                    exercise.getExerciseOrder(),
+                    userExercise.getWeight(),
+                    exercise.getDescription(),
+                    exercise.getImage(),
+                    exercise.getVideo(),
+                    exercise.getIcon());
+        }
+
+        boolean selected = dayId != null
+                && workoutExercise.getId() != null
+                && selectedWorkoutExerciseService.isSelected(dayId, workoutExercise.getId());
+
+        return new WorkoutExerciseResponse(
+                workoutExercise.getId(),
+                dayId,
+                workoutExercise.getExerciseOrder(),
+                workoutExercise.getComment(),
+                workoutExercise.getUsedWeight(),
+                workoutExercise.isCompleted(),
+                workoutExercise.getNextWeight(),
+                selected,
+                null,
+                userExerciseResponse);
     }
 
     @Override
-    public void markWorkoutExerciseSelected(Long dayId, Long workoutExerciseId) {
-        selectedWorkoutExerciseService.markSelected(dayId, workoutExerciseId);
+    @Transactional
+    public WorkoutExerciseResponse markWorkoutExerciseSelected(Long dayId, Long exerciseId) {
+        WorkoutDay day = workoutDayRepository.findById(dayId)
+                .orElseThrow(() -> new ResourceNotFoundException("WorkoutDay not found"));
+
+        if (day.getWorkout().getType() == WorkoutType.FIXED) {
+            // FIXED: recibimos el ID del WorkoutExercise existente.
+            WorkoutExercise workoutExercise = workoutExerciseRepository.findById(exerciseId)
+                    .orElseThrow(() -> new ResourceNotFoundException("WorkoutExercise not found"));
+
+            if (!workoutExercise.getWorkoutDay().getId().equals(dayId)) {
+                throw new IllegalArgumentException("WorkoutExercise does not belong to this day");
+            }
+
+            selectedWorkoutExerciseService.markSelected(dayId, workoutExercise.getId());
+
+            return toResponse(workoutExercise);
+        }
+
+        // FREE: recibimos el ID del UserExercise.
+        UserExercise userExercise = userExerciseRepository.findById(exerciseId)
+                .orElseThrow(() -> new ResourceNotFoundException("UserExercise not found"));
+
+        // Evitar duplicados.
+        List<WorkoutExercise> existingExercises = workoutExerciseRepository
+                .findByWorkoutDayIdOrderByExerciseOrder(dayId);
+
+        WorkoutExercise existing = existingExercises.stream()
+                .filter(we -> we.getUserExercise().getId().equals(userExercise.getId()))
+                .findFirst()
+                .orElse(null);
+
+        if (existing != null) {
+            selectedWorkoutExerciseService.markSelected(dayId, existing.getId());
+            return toResponse(existing);
+        }
+
+        // Crear el WorkoutExercise reutilizando el método existente.
+        WorkoutExerciseRequest request = new WorkoutExerciseRequest(
+                dayId,
+                userExercise.getId(),
+                userExercise.getExercise().getExerciseOrder(),
+                null);
+
+        WorkoutExerciseResponse response = createWorkoutExercise(request);
+
+        // Guardamos en el JSON el ID del WorkoutExercise creado.
+        selectedWorkoutExerciseService.markSelected(dayId, response.id());
+
+        // Devolverlo para que el frontend pueda incorporarlo a su estado.
+        return new WorkoutExerciseResponse(
+                response.id(),
+                response.workoutDayId(),
+                response.exerciseOrder(),
+                response.comment(),
+                response.usedWeight(),
+                response.completed(),
+                response.nextWeight(),
+                true,
+                response.lastPerformedDate(),
+                response.userExercise());
     }
 
     @Override
     @Transactional
     public void unmarkWorkoutExerciseSelected(Long dayId, Long workoutExerciseId) {
+        WorkoutDay day = workoutDayRepository.findById(dayId)
+                .orElseThrow(() -> new ResourceNotFoundException("WorkoutDay not found"));
+
+        WorkoutExercise workoutExercise = workoutExerciseRepository.findById(workoutExerciseId)
+                .orElseThrow(() -> new ResourceNotFoundException("WorkoutExercise not found"));
+
+        if (!workoutExercise.getWorkoutDay().getId().equals(dayId)) {
+            throw new IllegalArgumentException("WorkoutExercise does not belong to this day");
+        }
+
+        // Quitar del JSON.
         selectedWorkoutExerciseService.unmarkSelected(dayId, workoutExerciseId);
+
+        // Eliminar siempre sus sets.
         workoutSetRepository.deleteByWorkoutExerciseId(workoutExerciseId);
+
+        // En FREE también elimino el WorkoutExercise.
+        if (day.getWorkout().getType() == WorkoutType.FREE) {
+            workoutExerciseRepository.delete(workoutExercise);
+        }
     }
 
     @Override

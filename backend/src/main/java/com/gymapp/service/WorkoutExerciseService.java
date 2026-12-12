@@ -19,11 +19,11 @@ public interface WorkoutExerciseService {
 
     void deleteWorkoutExercise(Long id);
 
-    WorkoutExerciseResponse completeWorkoutExercise(Long id, Double nextWeight);
+    WorkoutExerciseResponse completeWorkoutExercise(Long id, Double usedWeight, Double nextWeight);
 
     WorkoutExerciseResponse uncompleteWorkoutExercise(Long id);
 
-    void markWorkoutExerciseSelected(Long dayId, Long workoutExerciseId);
+    WorkoutExerciseResponse markWorkoutExerciseSelected(Long dayId, Long exerciseId);
 
     void unmarkWorkoutExerciseSelected(Long dayId, Long workoutExerciseId);
 

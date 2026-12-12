@@ -506,7 +506,7 @@ public class UserAchievementServiceImpl implements UserAchievementService {
             double volume = set.getWeight() * set.getReps()
                     * (set.getMultiplier() != null ? set.getMultiplier() : 1);
 
-            Exercise ex = set.getWorkoutExercise().getExercise();
+            Exercise ex = set.getWorkoutExercise().getUserExercise().getExercise();
             MuscleType muscle = ex.getMuscle();
 
             totalVolume += volume;

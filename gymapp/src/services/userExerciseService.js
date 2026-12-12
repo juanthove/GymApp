@@ -41,3 +41,8 @@ export async function saveUserExercises(userId, data) {
     body: JSON.stringify(data),
   });
 }
+
+// Obtener todos los ejercicios disponibles para el usuario
+export async function getAllExercisesForUser(userId) {
+  return apiRequest(`${USER_EXERCISE_API}/user/${userId}/all`);
+}

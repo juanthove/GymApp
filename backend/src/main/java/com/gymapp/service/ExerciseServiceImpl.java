@@ -46,7 +46,7 @@ public class ExerciseServiceImpl implements ExerciseService {
 
     @Override
     public ExerciseResponse createExercise(String name, String description, ExerciseType type, ExerciseMode mode,
-            MuscleType muscle, Integer exerciseOrder,
+            MuscleType muscle,
             MultipartFile image, MultipartFile video, MultipartFile icon) throws IOException {
         Exercise exercise = new Exercise();
         exercise.setName(name);
@@ -54,7 +54,6 @@ public class ExerciseServiceImpl implements ExerciseService {
         exercise.setType(type);
         exercise.setMode(mode);
         exercise.setMuscle(muscle);
-        exercise.setExerciseOrder(exerciseOrder);
         saveFiles(exercise, name, image, video, icon);
         return toResponse(exerciseRepository.save(exercise));
     }
@@ -63,7 +62,6 @@ public class ExerciseServiceImpl implements ExerciseService {
     public ExerciseResponse updateExercise(Long id, String name, String description, ExerciseType type,
             ExerciseMode mode,
             MuscleType muscle,
-            Integer exerciseOrder,
             MultipartFile image, MultipartFile video, MultipartFile icon,
             Boolean deleteImage, Boolean deleteVideo, Boolean deleteIcon) throws IOException {
 
@@ -78,7 +76,6 @@ public class ExerciseServiceImpl implements ExerciseService {
         exercise.setType(type);
         exercise.setMode(mode);
         exercise.setMuscle(muscle);
-        exercise.setExerciseOrder(exerciseOrder);
 
         Files.createDirectories(imagePath);
         Files.createDirectories(videoPath);

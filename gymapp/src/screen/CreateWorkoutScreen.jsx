@@ -6,8 +6,10 @@ import backgroundImg from "../assets/gymproIcon.png";
 
 import { normalizeText } from "../utils/stringUtils";
 
+import { muscleLabels, sortMuscles } from "../config/muscleConfig";
+
 import { getUsers, getCurrentWorkout, setCurrentWorkout, getUserById } from "../services/userService";
-import { getExercises } from "../services/exerciseService";
+import { getUserExercises } from "../services/userExerciseService";
 import {
   getWorkoutTemplates,
   getWorkoutTemplateById,
@@ -44,6 +46,8 @@ import {
   Autocomplete,
   LinearProgress,
   Box,
+  Checkbox,
+  ListItemText,
 } from "@mui/material";
 
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
@@ -65,7 +69,7 @@ export default function CreateWorkoutScreen() {
   useRequireAuth();
   const [users, setUsers] = useState([]);
   const [templates, setTemplates] = useState([]);
-  const [exercises, setExercises] = useState([]);
+  const [userExercises, setUserExercises] = useState([]);
   const userInputRef = useRef(null);
   const weightInputRefs = useRef({});
 
@@ -78,6 +82,8 @@ export default function CreateWorkoutScreen() {
 
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+
+  const [workoutType, setWorkoutType] = useState("FIXED");
 
   const [workoutId, setWorkoutId] = useState(null);
   const [hasCurrentWorkout, setHasCurrentWorkout] = useState(false);
@@ -96,7 +102,15 @@ export default function CreateWorkoutScreen() {
     { label: "15", value: 15 },
   ];
 
-  const exercisesById = Object.fromEntries(exercises.map((ex) => [ex.id, ex]));
+  const exercisesById = Object.fromEntries(
+    userExercises.map((ex) => [
+      ex.exerciseId,
+      {
+        ...ex,
+        name: ex.exerciseName,
+      },
+    ]),
+  );
 
   const [exerciseModalOpen, setExerciseModalOpen] = useState(false);
   const [selectedDayIndex, setSelectedDayIndex] = useState(null);
@@ -111,8 +125,14 @@ export default function CreateWorkoutScreen() {
   useEffect(() => {
     loadUsers();
     loadTemplates();
-    loadExercises();
   }, []);
+
+  const selectableExercises = userExercises.map((ue) => ({
+    ...ue,
+    id: ue.exerciseId,
+    name: ue.exerciseName,
+    userExerciseId: ue.id,
+  }));
 
   const validationError = (message) => {
     showMessage(message, "warning");
@@ -147,8 +167,22 @@ export default function CreateWorkoutScreen() {
         return validationError(`El día ${d + 1} debe tener nombre`);
       }
 
-      if (day.exercises.length === 0) {
-        return validationError(`El día ${d + 1} debe tener al menos un ejercicio`);
+      if (workoutType === "FIXED") {
+        if (day.exercises.length === 0) {
+          return validationError(`El día ${d + 1} debe tener al menos un ejercicio`);
+        }
+
+        for (let e = 0; e < day.exercises.length; e++) {
+          const ex = day.exercises[e];
+
+          if (ex.weight === "" || ex.weight === null) {
+            return validationError(`Un ejercicio del día ${d + 1} necesita peso`);
+          }
+        }
+      } else {
+        if (day.muscles.length === 0) {
+          return validationError(`Debes seleccionar al menos un músculo para el día ${d + 1}`);
+        }
       }
 
       for (let e = 0; e < day.exercises.length; e++) {
@@ -174,6 +208,7 @@ export default function CreateWorkoutScreen() {
     setGlobalReps("");
     setExpandedDays([]);
     setSelectedTemplateId("");
+    setWorkoutType("FIXED");
   };
 
   const loadUsers = async () => {
@@ -195,9 +230,14 @@ export default function CreateWorkoutScreen() {
     }
   };
 
-  const loadExercises = async () => {
-    const data = await getExercises();
-    setExercises(data);
+  const loadUserExercises = async (userId) => {
+    try {
+      const data = await getUserExercises(userId);
+      setUserExercises(data);
+    } catch (error) {
+      console.error("Error al cargar ejercicios del usuario:", error);
+      setUserExercises([]);
+    }
   };
 
   const calculateDayMuscles = (dayExercises) => {
@@ -227,7 +267,7 @@ export default function CreateWorkoutScreen() {
     return sourceDays.map((day) => ({
       id: editable ? day.id : crypto.randomUUID(),
       name: day.name,
-      muscles: day.muscles || [],
+      muscles: sortMuscles(day.muscles || []),
       dayOrder: day.dayOrder,
 
       image: null,
@@ -241,14 +281,20 @@ export default function CreateWorkoutScreen() {
           : getWorkoutDayImageUrl(day.muscleImage)
         : null,
 
-      exercises: day.exercises
+      exercises: [...(day.exercises || [])]
         .sort((a, b) => a.order - b.order)
-        .map((ex) => ({
-          id: crypto.randomUUID(),
-          exerciseId: ex.exerciseId,
-          order: ex.order,
-          weight: isTemplate ? "" : (ex.nextWeight ?? ex.weight),
-        })),
+        .map((ex) => {
+          const userExercise = isTemplate ? userExercises.find((ue) => ue.exerciseId === ex.exerciseId) : null;
+
+          return {
+            id: crypto.randomUUID(),
+            exerciseId: ex.exerciseId,
+            exerciseName: ex.exerciseName,
+            userExerciseId: isTemplate ? userExercise?.id : ex.userExerciseId,
+            order: ex.order,
+            weight: isTemplate ? (userExercise?.weight ?? "") : (ex.nextWeight ?? ex.weight ?? ""),
+          };
+        }),
     }));
   };
 
@@ -257,6 +303,8 @@ export default function CreateWorkoutScreen() {
 
     setWorkoutId(null);
     setIsLastWorkout(false);
+
+    setWorkoutType(template.type || "FIXED");
 
     setDays(mapWorkoutDays(template.days, false, true));
   };
@@ -270,6 +318,8 @@ export default function CreateWorkoutScreen() {
 
     setStartDate(workout.startDate?.split("T")[0] || "");
     setEndDate(workout.endDate?.split("T")[0] || "");
+
+    setWorkoutType(workout.type || "FIXED");
 
     setDays(mapWorkoutDays(workout.days, editable));
   };
@@ -405,17 +455,26 @@ export default function CreateWorkoutScreen() {
   const buildWorkoutData = () => ({
     name: workoutName,
     reps: Number(globalReps),
+    type: workoutType,
     userId: Number(selectedUser),
     startDate,
     endDate,
     days: days.map((day, index) => ({
       name: day.name,
+
+      muscles: workoutType === "FIXED" ? calculateDayMuscles(day.exercises) : sortMuscles(day.muscles),
+
       muscleImage: day.deleteImage || day.image ? null : day.sourceMuscleImage || null,
-      exercises: day.exercises.map((ex) => ({
-        exerciseId: ex.exerciseId,
-        weight: ex.weight,
-        order: ex.order,
-      })),
+
+      exercises:
+        workoutType === "FIXED"
+          ? day.exercises.map((ex) => ({
+              exerciseId: ex.exerciseId,
+              weight: Number(ex.weight),
+              order: ex.order,
+            }))
+          : [],
+
       dayOrder: index + 1,
     })),
   });
@@ -677,6 +736,11 @@ export default function CreateWorkoutScreen() {
     }
   };
 
+  const availableMuscles = Object.entries(muscleLabels).map(([value, label]) => ({
+    value,
+    label,
+  }));
+
   return (
     <Box
       sx={{
@@ -752,6 +816,8 @@ export default function CreateWorkoutScreen() {
                 setSelectedUser(userId);
 
                 if (userId) {
+                  await loadUserExercises(userId);
+
                   await checkCurrentWorkout(userId);
 
                   const user = await getUserById(userId);
@@ -760,6 +826,7 @@ export default function CreateWorkoutScreen() {
                   await loadSavedWorkouts(userId);
                 } else {
                   setSavedWorkouts([]);
+                  setUserExercises([]);
                 }
               }}
               filterOptions={(options, state) => {
@@ -845,6 +912,28 @@ export default function CreateWorkoutScreen() {
                   </MenuItem>
                 ))}
               </TextField>
+
+              <TextField
+                select
+                label="Tipo de ejercicios"
+                value={workoutType}
+                onChange={(e) => {
+                  const newType = e.target.value;
+
+                  setWorkoutType(newType);
+
+                  setDays((prevDays) =>
+                    prevDays.map((day) => ({
+                      ...day,
+                      exercises: [],
+                      muscles: [],
+                    })),
+                  );
+                }}
+              >
+                <MenuItem value="FIXED">Ejercicios fijos</MenuItem>
+                <MenuItem value="FREE">Ejercicios libres</MenuItem>
+              </TextField>
             </Stack>
 
             {/* SELECTOR PLANTILLAS PARA AGREGAR EJERCICIOS */}
@@ -856,6 +945,7 @@ export default function CreateWorkoutScreen() {
                   value={selectedTemplateId}
                   onChange={(e) => setSelectedTemplateId(e.target.value)}
                   fullWidth
+                  disabled={workoutType === "FREE"}
                 >
                   {templates.map((template) => (
                     <MenuItem key={template.id} value={template.id}>
@@ -867,7 +957,7 @@ export default function CreateWorkoutScreen() {
                 <Button
                   variant="contained"
                   onClick={addDataFromTemplate}
-                  disabled={!selectedTemplateId}
+                  disabled={!selectedTemplateId || workoutType === "FREE"}
                   sx={{ whiteSpace: "nowrap", fontSize: "0.9rem", px: 7 }}
                 >
                   Agregar datos planilla
@@ -929,7 +1019,15 @@ export default function CreateWorkoutScreen() {
                       onChange={(e) => updateDayField(dayIndex, "name", e.target.value)}
                     />
 
-                    <MuscleChips muscles={day.muscles} />
+                    <Box
+                      sx={{
+                        minHeight: "24px",
+                        display: "flex",
+                        alignItems: "center",
+                      }}
+                    >
+                      <MuscleChips muscles={sortMuscles(day.muscles)} />
+                    </Box>
 
                     <FileUploadField
                       label="Imagen del día"
@@ -968,16 +1066,37 @@ export default function CreateWorkoutScreen() {
                       )}
                     />
 
-                    <Button
-                      variant="contained"
-                      color="primary"
-                      onClick={() => {
-                        setSelectedDayIndex(dayIndex);
-                        setExerciseModalOpen(true);
-                      }}
-                    >
-                      Seleccionar ejercicios
-                    </Button>
+                    {workoutType === "FIXED" ? (
+                      <Button
+                        variant="outlined"
+                        onClick={() => {
+                          setSelectedDayIndex(dayIndex);
+                          setExerciseModalOpen(true);
+                        }}
+                      >
+                        Seleccionar ejercicios
+                      </Button>
+                    ) : (
+                      <TextField
+                        select
+                        fullWidth
+                        label="Músculos del día"
+                        value={day.muscles || []}
+                        onChange={(e) => updateDayField(dayIndex, "muscles", e.target.value)}
+                        SelectProps={{
+                          multiple: true,
+                          renderValue: (selected) =>
+                            selected.map((muscle) => muscleLabels[muscle] || muscle).join(", "),
+                        }}
+                      >
+                        {availableMuscles.map((muscle) => (
+                          <MenuItem key={muscle.value} value={muscle.value}>
+                            <Checkbox checked={(day.muscles || []).includes(muscle.value)} />
+                            <ListItemText primary={muscle.label} />
+                          </MenuItem>
+                        ))}
+                      </TextField>
+                    )}
 
                     <Divider />
 
@@ -1006,7 +1125,7 @@ export default function CreateWorkoutScreen() {
                                 <Stack direction="row" alignItems="center" justifyContent="space-between">
                                   <Stack direction="row" spacing={2} alignItems="center">
                                     <Typography sx={{ width: 200 }}>
-                                      {i + 1}. {exercise?.name}
+                                      {i + 1}. {exercise?.name || ex.exerciseName}
                                     </Typography>
 
                                     <TextField
@@ -1103,10 +1222,12 @@ export default function CreateWorkoutScreen() {
         <ExerciseSelectionModal
           open={exerciseModalOpen}
           onClose={() => setExerciseModalOpen(false)}
-          exercises={exercises}
+          exercises={selectableExercises}
           initialSelected={
             selectedDayIndex !== null
-              ? days[selectedDayIndex]?.exercises.map((e) => exercisesById[e.exerciseId]).filter(Boolean)
+              ? days[selectedDayIndex]?.exercises
+                  .map((e) => selectableExercises.find((ex) => ex.id === e.exerciseId))
+                  .filter(Boolean)
               : []
           }
           onConfirm={(selectedExercises) => {
@@ -1124,8 +1245,14 @@ export default function CreateWorkoutScreen() {
               return {
                 id: existing?.id ?? crypto.randomUUID(),
                 exerciseId: ex.id,
+                userExerciseId: ex.userExerciseId,
                 order: index + 1,
-                weight: existing?.weight ?? weightFromOtherDay ?? "",
+                weight:
+                  existing?.weight !== "" && existing?.weight != null
+                    ? existing.weight
+                    : weightFromOtherDay !== ""
+                      ? weightFromOtherDay
+                      : (ex.weight ?? ""),
               };
             });
 
@@ -1133,6 +1260,8 @@ export default function CreateWorkoutScreen() {
 
             setDays(updated);
           }}
+          emptyMessage={`El usuario todavía no tiene ejercicios configurados.
+                        Primero necesitás agregar los pesos de sus ejercicios.`}
         />
 
         {/* MODAL FAVORITOS */}

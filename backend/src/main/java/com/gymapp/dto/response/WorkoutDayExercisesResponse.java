@@ -1,11 +1,18 @@
 package com.gymapp.dto.response;
 
 import java.util.List;
+import java.util.Set;
+
+import com.gymapp.model.MuscleType;
+import com.gymapp.model.WorkoutType;
 
 public record WorkoutDayExercisesResponse(
         Long id,
         Integer reps,
-        List<Long> selectedExerciseIds,
+        WorkoutType type,
+        Set<MuscleType> muscles,
+        List<UserExerciseResponse> availableExercises,
         List<WorkoutExerciseResponse> exercises,
+        List<Long> selectedExerciseIds,
         List<RuleAlertResponse> alerts) {
 }

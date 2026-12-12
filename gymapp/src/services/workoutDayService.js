@@ -95,3 +95,13 @@ export async function getWorkoutDaySummary(userId, dayId) {
 
   return apiRequest(`${DAY_API}/summary${query ? `?${query}` : ""}`);
 }
+
+export async function updateWorkoutDayMuscles(dayId, muscles) {
+  return apiRequest(`${DAY_API}/${dayId}/muscles`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify([...muscles]),
+  });
+}

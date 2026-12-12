@@ -115,19 +115,22 @@ public class CopyLastWorkoutsScript {
                 List<WorkoutExercise> exercises = workoutExerciseRepository
                         .findByWorkoutDayIdOrderByExerciseOrder(oldDay.getId());
 
-                for (WorkoutExercise oldEx : exercises) {
-                    WorkoutExercise newEx = new WorkoutExercise();
-                    newEx.setWorkoutDay(newDay);
-                    newEx.setExercise(oldEx.getExercise());
-                    newEx.setExerciseOrder(oldEx.getExerciseOrder());
-                    newEx.setComment(oldEx.getComment());
-
-                    // Usar nextWeight si está definido; si no, mantener el peso actual
-                    Double newWeight = (oldEx.getNextWeight() != null) ? oldEx.getNextWeight() : oldEx.getWeight();
-                    newEx.setWeight(newWeight);
-
-                    workoutExerciseRepository.save(newEx);
-                }
+                /*
+                 * for (WorkoutExercise oldEx : exercises) {
+                 * WorkoutExercise newEx = new WorkoutExercise();
+                 * newEx.setWorkoutDay(newDay);
+                 * newEx.setExercise(oldEx.getExercise());
+                 * newEx.setExerciseOrder(oldEx.getExerciseOrder());
+                 * newEx.setComment(oldEx.getComment());
+                 * 
+                 * // Usar nextWeight si está definido; si no, mantener el peso actual
+                 * Double newWeight = (oldEx.getNextWeight() != null) ? oldEx.getNextWeight() :
+                 * oldEx.getWeight();
+                 * newEx.setWeight(newWeight);
+                 * 
+                 * workoutExerciseRepository.save(newEx);
+                 * }
+                 */
             }
 
             System.out.println("[CopyLastWorkoutsScript] Copiado workout '" + lastWorkout.getName()

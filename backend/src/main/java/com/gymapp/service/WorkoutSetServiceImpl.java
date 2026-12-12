@@ -408,10 +408,11 @@ public class WorkoutSetServiceImpl implements WorkoutSetService {
     }
 
     private MuscleType resolveMuscle(WorkoutSet set) {
-        if (set.getWorkoutExercise() == null || set.getWorkoutExercise().getExercise() == null) {
+        if (set.getWorkoutExercise() == null || set.getWorkoutExercise().getUserExercise() == null
+                || set.getWorkoutExercise().getUserExercise().getExercise() == null) {
             return null;
         }
-        return set.getWorkoutExercise().getExercise().getMuscle();
+        return set.getWorkoutExercise().getUserExercise().getExercise().getMuscle();
     }
 
 }

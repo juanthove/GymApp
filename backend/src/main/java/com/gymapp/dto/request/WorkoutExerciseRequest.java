@@ -6,8 +6,7 @@ import jakarta.validation.constraints.Size;
 
 public record WorkoutExerciseRequest(
         @NotNull Long workoutDayId,
-        @NotNull Long exerciseId,
+        @NotNull Long userExerciseId,
         @NotNull @PositiveOrZero Integer exerciseOrder,
-        @PositiveOrZero Double weight,
-        @Size(max = 500) String comment
-) {}
+        @Size(max = 500) String comment) {
+}

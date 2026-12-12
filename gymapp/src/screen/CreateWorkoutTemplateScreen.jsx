@@ -4,6 +4,8 @@ import useSnackbar from "../hooks/useSnackbar";
 
 import backgroundImg from "../assets/gymproIcon.png";
 
+import { muscleLabels, sortMuscles } from "../config/muscleConfig";
+
 import { getExercises } from "../services/exerciseService";
 
 import {
@@ -35,6 +37,7 @@ import {
   Divider,
   Autocomplete,
   Box,
+  ListItemText,
 } from "@mui/material";
 
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
@@ -62,6 +65,8 @@ export default function CreateWorkoutTemplateScreen() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [days, setDays] = useState([]);
+
+  const [templateType, setTemplateType] = useState("FIXED");
 
   const { message, messageType, showMessage, clearMessage } = useSnackbar();
 
@@ -110,6 +115,7 @@ export default function CreateWorkoutTemplateScreen() {
     setName("");
     setDescription("");
     setDays([]);
+    setTemplateType("FIXED");
     setExpandedDays([]);
   };
 
@@ -134,8 +140,14 @@ export default function CreateWorkoutTemplateScreen() {
         return validationError(`El día ${d + 1} debe tener nombre`);
       }
 
-      if (day.exercises.length === 0) {
-        return validationError(`El día ${d + 1} debe tener al menos un ejercicio`);
+      if (templateType === "FIXED") {
+        if (day.exercises.length === 0) {
+          return validationError(`El día ${d + 1} debe tener al menos un ejercicio`);
+        }
+      } else {
+        if (day.muscles.length === 0) {
+          return validationError(`Debes seleccionar al menos un músculo para el día ${d + 1}`);
+        }
       }
     }
 
@@ -153,6 +165,7 @@ export default function CreateWorkoutTemplateScreen() {
 
     setName(template.name || "");
     setDescription(template.description || "");
+    setTemplateType(template.type || "FIXED");
 
     const loadedDays = template.days.map((day) => ({
       id: day.id,
@@ -260,6 +273,7 @@ export default function CreateWorkoutTemplateScreen() {
     const newDay = {
       id: null,
       name: dayToCopy.name + " copia",
+      muscles: [...dayToCopy.muscles],
       exercises: dayToCopy.exercises.map((ex) => ({ ...ex })),
       image: null,
       deleteImage: false,
@@ -280,15 +294,20 @@ export default function CreateWorkoutTemplateScreen() {
       const templateData = {
         name,
         description,
+        type: templateType,
         days: days.map((day, index) => ({
           id: update ? day.id || null : null,
           name: day.name,
           dayOrder: index + 1,
           muscleImage: day.deleteImage || day.image ? null : day.sourceMuscleImage || null,
-          exercises: day.exercises.map((ex, i) => ({
-            exerciseId: ex.exerciseId,
-            order: i + 1,
-          })),
+          muscles: templateType === "FIXED" ? calculateDayMuscles(day.exercises) : sortMuscles(day.muscles),
+          exercises:
+            templateType === "FIXED"
+              ? day.exercises.map((ex, i) => ({
+                  exerciseId: ex.exerciseId,
+                  order: i + 1,
+                }))
+              : [],
         })),
       };
 
@@ -442,6 +461,28 @@ export default function CreateWorkoutTemplateScreen() {
               onChange={(e) => setDescription(e.target.value)}
             />
 
+            <TextField
+              select
+              label="Tipo de ejercicios"
+              value={templateType}
+              onChange={(e) => {
+                const newType = e.target.value;
+
+                setTemplateType(newType);
+
+                setDays((prevDays) =>
+                  prevDays.map((day) => ({
+                    ...day,
+                    exercises: [],
+                    muscles: [],
+                  })),
+                );
+              }}
+            >
+              <MenuItem value="FIXED">Ejercicios fijos</MenuItem>
+              <MenuItem value="FREE">Ejercicios libres</MenuItem>
+            </TextField>
+
             {days.map((day, dayIndex) => (
               <Accordion
                 key={dayIndex}
@@ -490,7 +531,15 @@ export default function CreateWorkoutTemplateScreen() {
                       onChange={(e) => updateDayField(dayIndex, "name", e.target.value)}
                     />
 
-                    <MuscleChips muscles={day.muscles} />
+                    <Box
+                      sx={{
+                        minHeight: "24px",
+                        display: "flex",
+                        alignItems: "center",
+                      }}
+                    >
+                      <MuscleChips muscles={sortMuscles(day.muscles)} />
+                    </Box>
 
                     <FileUploadField
                       label="Imagen del día"
@@ -529,86 +578,114 @@ export default function CreateWorkoutTemplateScreen() {
                       )}
                     />
 
-                    <Button
-                      variant="contained"
-                      color="primary"
-                      onClick={() => {
-                        setSelectedDayIndex(dayIndex);
-                        setExerciseModalOpen(true);
-                      }}
-                    >
-                      Seleccionar ejercicios
-                    </Button>
+                    {templateType === "FIXED" ? (
+                      <Button
+                        variant="contained"
+                        color="primary"
+                        onClick={() => {
+                          setSelectedDayIndex(dayIndex);
+                          setExerciseModalOpen(true);
+                        }}
+                      >
+                        Seleccionar ejercicios
+                      </Button>
+                    ) : (
+                      <TextField
+                        select
+                        fullWidth
+                        label="Músculos del día"
+                        value={day.muscles || []}
+                        onChange={(e) => updateDayField(dayIndex, "muscles", e.target.value)}
+                        SelectProps={{
+                          multiple: true,
+                          renderValue: (selected) =>
+                            sortMuscles(selected)
+                              .map((muscle) => muscleLabels[muscle] || muscle)
+                              .join(", "),
+                        }}
+                      >
+                        {Object.entries(muscleLabels).map(([value, label]) => (
+                          <MenuItem key={value} value={value}>
+                            <Checkbox checked={(day.muscles || []).includes(value)} />
+                            <ListItemText primary={label} />
+                          </MenuItem>
+                        ))}
+                      </TextField>
+                    )}
 
-                    <Divider />
+                    {templateType === "FIXED" && (
+                      <>
+                        <Divider />
 
-                    <SortableList
-                      items={day.exercises}
-                      getId={(item) => `${item.exerciseId}-${item.order}`}
-                      setItems={(newItems) => {
-                        const updated = [...days];
+                        <SortableList
+                          items={day.exercises}
+                          getId={(item) => `${item.exerciseId}-${item.order}`}
+                          setItems={(newItems) => {
+                            const updated = [...days];
 
-                        updated[dayIndex].exercises = newItems.map((ex, i) => ({
-                          ...ex,
-                          order: i + 1,
-                        }));
+                            updated[dayIndex].exercises = newItems.map((ex, i) => ({
+                              ...ex,
+                              order: i + 1,
+                            }));
 
-                        updated[dayIndex].muscles = calculateDayMuscles(updated[dayIndex].exercises);
+                            updated[dayIndex].muscles = calculateDayMuscles(updated[dayIndex].exercises);
 
-                        setDays(updated);
-                      }}
-                    >
-                      {day.exercises.map((ex, i) => (
-                        <SortableItem key={`${ex.exerciseId}-${ex.order}`} id={`${ex.exerciseId}-${ex.order}`}>
-                          <Card>
-                            <CardContent>
-                              <Stack
-                                direction="row"
-                                alignItems="center"
-                                justifyContent="space-between"
-                                sx={{ width: "100%" }}
-                              >
-                                {/* IZQUIERDA */}
-                                <Stack direction="row" spacing={2} alignItems="center">
-                                  <Typography sx={{ width: 220 }}>
-                                    {i + 1}. {ex.exerciseName}
-                                  </Typography>
+                            setDays(updated);
+                          }}
+                        >
+                          {day.exercises.map((ex, i) => (
+                            <SortableItem key={`${ex.exerciseId}-${ex.order}`} id={`${ex.exerciseId}-${ex.order}`}>
+                              <Card>
+                                <CardContent>
+                                  <Stack
+                                    direction="row"
+                                    alignItems="center"
+                                    justifyContent="space-between"
+                                    sx={{ width: "100%" }}
+                                  >
+                                    {/* IZQUIERDA */}
+                                    <Stack direction="row" spacing={2} alignItems="center">
+                                      <Typography sx={{ width: 220 }}>
+                                        {i + 1}. {ex.exerciseName}
+                                      </Typography>
 
-                                  <IconButton onClick={() => removeExerciseFromDay(dayIndex, i)}>
-                                    <DeleteIcon color="error" />
-                                  </IconButton>
-                                </Stack>
+                                      <IconButton onClick={() => removeExerciseFromDay(dayIndex, i)}>
+                                        <DeleteIcon color="error" />
+                                      </IconButton>
+                                    </Stack>
 
-                                {/* DERECHA (HANDLE) */}
-                                <Box
-                                  sx={{
-                                    display: "grid",
-                                    gridTemplateColumns: "repeat(2, 8px)",
-                                    gap: "5px",
-                                    p: 0.5,
-                                    cursor: "grab",
-                                    mr: 1.5,
-                                    "&:active": { cursor: "grabbing" },
-                                  }}
-                                >
-                                  {[...Array(6)].map((_, idx) => (
+                                    {/* DERECHA (HANDLE) */}
                                     <Box
-                                      key={idx}
                                       sx={{
-                                        width: 6,
-                                        height: 6,
-                                        backgroundColor: "#888",
-                                        borderRadius: "50%",
+                                        display: "grid",
+                                        gridTemplateColumns: "repeat(2, 8px)",
+                                        gap: "5px",
+                                        p: 0.5,
+                                        cursor: "grab",
+                                        mr: 1.5,
+                                        "&:active": { cursor: "grabbing" },
                                       }}
-                                    />
-                                  ))}
-                                </Box>
-                              </Stack>
-                            </CardContent>
-                          </Card>
-                        </SortableItem>
-                      ))}
-                    </SortableList>
+                                    >
+                                      {[...Array(6)].map((_, idx) => (
+                                        <Box
+                                          key={idx}
+                                          sx={{
+                                            width: 6,
+                                            height: 6,
+                                            backgroundColor: "#888",
+                                            borderRadius: "50%",
+                                          }}
+                                        />
+                                      ))}
+                                    </Box>
+                                  </Stack>
+                                </CardContent>
+                              </Card>
+                            </SortableItem>
+                          ))}
+                        </SortableList>
+                      </>
+                    )}
                   </Stack>
                 </AccordionDetails>
               </Accordion>

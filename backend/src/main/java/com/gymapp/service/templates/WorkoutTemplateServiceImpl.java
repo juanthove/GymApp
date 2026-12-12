@@ -12,9 +12,8 @@ import com.gymapp.repository.templates.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.gymapp.service.MuscleService;
-
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.Map;
@@ -43,15 +42,12 @@ public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
     private ExerciseRepository exerciseRepository;
 
     @Autowired
-    private MuscleService muscleService;
-
-    @Autowired
     private WorkoutDayRepository workoutDayRepository;
 
     @Override
     public List<WorkoutTemplateResponse> getAllTemplates() {
         return templateRepo.findAll().stream()
-                .map(t -> new WorkoutTemplateResponse(t.getId(), t.getName(), t.getDescription()))
+                .map(this::toResponse)
                 .toList();
     }
 
@@ -62,6 +58,7 @@ public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
         WorkoutTemplate template = new WorkoutTemplate();
         template.setName(request.name());
         template.setDescription(request.description());
+        template.setType(request.type());
         template = templateRepo.save(template);
 
         for (WorkoutTemplateFullRequest.DayItem d : request.days()) {
@@ -70,6 +67,9 @@ public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
             day.setName(d.name());
             day.setDayOrder(d.dayOrder());
             day.setMuscleImage(d.muscleImage());
+            day.setMuscles(d.muscles() != null
+                    ? new HashSet<>(d.muscles())
+                    : new HashSet<>());
             day.setTemplate(template);
             day = dayRepo.save(day);
 
@@ -87,7 +87,7 @@ public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
             }
         }
 
-        return new WorkoutTemplateResponse(template.getId(), template.getName(), template.getDescription());
+        return toResponse(template);
     }
 
     @Override
@@ -115,7 +115,7 @@ public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
             dayList.add(new WorkoutTemplateFullResponse.DayItem(
                     day.getId(),
                     day.getName(),
-                    muscleService.getMusclesFromTemplateDay(day),
+                    day.getMuscles(),
                     day.getDayOrder(),
                     day.getMuscleImage(),
                     exList));
@@ -125,6 +125,7 @@ public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
                 template.getId(),
                 template.getName(),
                 template.getDescription(),
+                template.getType(),
                 dayList);
     }
 
@@ -137,6 +138,7 @@ public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
 
         template.setName(request.name());
         template.setDescription(request.description());
+        template.setType(request.type());
 
         templateRepo.save(template);
 
@@ -162,6 +164,9 @@ public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
                 day.setName(d.name());
                 day.setDayOrder(d.dayOrder());
                 day.setMuscleImage(d.muscleImage());
+                day.setMuscles(d.muscles() != null
+                        ? new HashSet<>(d.muscles())
+                        : new HashSet<>());
 
                 day = dayRepo.save(day);
 
@@ -173,6 +178,9 @@ public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
                 day.setName(d.name());
                 day.setDayOrder(d.dayOrder());
                 day.setMuscleImage(d.muscleImage());
+                day.setMuscles(d.muscles() != null
+                        ? new HashSet<>(d.muscles())
+                        : new HashSet<>());
                 day.setTemplate(template);
 
                 day = dayRepo.save(day);
@@ -204,7 +212,7 @@ public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
             deleteImageIfUnused(imageName);
         }
 
-        return new WorkoutTemplateResponse(template.getId(), template.getName(), template.getDescription());
+        return toResponse(template);
     }
 
     @Override
@@ -246,5 +254,13 @@ public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    private WorkoutTemplateResponse toResponse(WorkoutTemplate template) {
+        return new WorkoutTemplateResponse(
+                template.getId(),
+                template.getName(),
+                template.getDescription(),
+                template.getType());
     }
 }

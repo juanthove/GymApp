@@ -7,6 +7,7 @@ import com.gymapp.dto.response.WorkoutDayExercisesResponse;
 import com.gymapp.dto.response.WorkoutDayResponse;
 import com.gymapp.dto.response.WorkoutDaySummaryResponse;
 import com.gymapp.model.Granularity;
+import com.gymapp.model.MuscleType;
 import com.gymapp.service.WorkoutDayService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +19,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/workout-days")
@@ -133,5 +135,12 @@ public class WorkoutDayController {
             @RequestParam Long userId,
             @RequestParam Long dayId) {
         return workoutDayService.getWorkoutDaySummary(userId, dayId);
+    }
+
+    @PatchMapping("/{id}/muscles")
+    public WorkoutDayResponse updateWorkoutDayMuscles(
+            @PathVariable Long id,
+            @RequestBody Set<MuscleType> muscles) {
+        return workoutDayService.updateWorkoutDayMuscles(id, muscles);
     }
 }
