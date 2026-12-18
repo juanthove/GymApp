@@ -11,5 +11,6 @@ public record WorkoutResponse(
         LocalDate startDate,
         LocalDate endDate,
         WorkoutType type,
+        boolean superserie,
         Long userId) {
 }

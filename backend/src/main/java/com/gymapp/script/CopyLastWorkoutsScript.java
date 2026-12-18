@@ -82,6 +82,7 @@ public class CopyLastWorkoutsScript {
             newWorkout.setName(lastWorkout.getName());
             newWorkout.setReps(lastWorkout.getReps());
             newWorkout.setType(lastWorkout.getType());
+            newWorkout.setSuperserie(lastWorkout.isSuperserie());
 
             var newStartDate = lastWorkout.getStartDate().plusDays(7);
             var newEndDate = (lastWorkout.getEndDate() != null)
@@ -126,6 +127,7 @@ public class CopyLastWorkoutsScript {
                         newEx.setWorkoutDay(newDay);
                         newEx.setUserExercise(oldEx.getUserExercise());
                         newEx.setExerciseOrder(oldEx.getExerciseOrder());
+                        newEx.setPlannedWeight(oldEx.getPlannedWeight());
 
                         // El nuevo ejercicio comienza sin progreso registrado
                         newEx.setCompleted(false);

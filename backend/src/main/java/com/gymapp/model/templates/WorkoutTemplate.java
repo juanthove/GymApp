@@ -23,4 +23,7 @@ public class WorkoutTemplate {
 
     @Enumerated(EnumType.STRING)
     private WorkoutType type;
+
+    @Column(nullable = false)
+    private boolean superserie = false;
 }

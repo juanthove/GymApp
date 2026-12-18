@@ -6,5 +6,6 @@ public record WorkoutTemplateResponse(
         Long id,
         String name,
         String description,
-        WorkoutType type) {
+        WorkoutType type,
+        boolean superserie) {
 }

@@ -250,19 +250,21 @@ export default function HomeScreen() {
                 justifyContent: "flex-end",
               }}
             >
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                <Typography
-                  sx={{
-                    color: darkMode ? "#f8fafc" : "#fff",
-                    fontWeight: 700,
-                    fontSize: { xs: "0.95rem", md: "1.2rem" },
-                  }}
-                >
-                  Modo oscuro
-                </Typography>
+              {false && (
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                  <Typography
+                    sx={{
+                      color: darkMode ? "#f8fafc" : "#fff",
+                      fontWeight: 700,
+                      fontSize: { xs: "0.95rem", md: "1.2rem" },
+                    }}
+                  >
+                    Modo oscuro
+                  </Typography>
 
-                <Switch checked={darkMode} onChange={(_event, checked) => setDarkMode(checked)} color="warning" />
-              </Box>
+                  <Switch checked={darkMode} onChange={(_event, checked) => setDarkMode(checked)} color="warning" />
+                </Box>
+              )}
 
               <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                 <Typography

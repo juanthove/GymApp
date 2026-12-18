@@ -15,6 +15,7 @@ public record WorkoutFullResponse(
         LocalDate startDate,
         LocalDate endDate,
         WorkoutType type,
+        boolean superserie,
         Long userId,
         List<DayItem> days) {
     public record DayItem(

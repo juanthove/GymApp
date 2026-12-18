@@ -311,7 +311,7 @@ public class UserServiceImpl implements UserService {
     private WorkoutResponse toWorkoutResponse(Workout workout) {
         Long userId = workout.getUser() != null ? workout.getUser().getId() : null;
         return new WorkoutResponse(workout.getId(), workout.getName(), workout.getReps(),
-                workout.getStartDate(), workout.getEndDate(), workout.getType(), userId);
+                workout.getStartDate(), workout.getEndDate(), workout.getType(), workout.isSuperserie(), userId);
     }
 
 }

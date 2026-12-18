@@ -93,6 +93,7 @@ export default function CreateWorkoutScreen() {
   const [endDate, setEndDate] = useState("");
 
   const [workoutType, setWorkoutType] = useState("FIXED");
+  const [superserie, setSuperserie] = useState(false);
 
   const [workoutId, setWorkoutId] = useState(null);
   const [hasCurrentWorkout, setHasCurrentWorkout] = useState(false);
@@ -228,6 +229,7 @@ export default function CreateWorkoutScreen() {
     setExpandedDays([]);
     setSelectedTemplateId("");
     setWorkoutType("FIXED");
+    setSuperserie(false);
   };
 
   const loadUsers = async () => {
@@ -335,6 +337,7 @@ export default function CreateWorkoutScreen() {
     setIsLastWorkout(false);
 
     setWorkoutType(template.type || "FIXED");
+    setSuperserie(template.superserie ?? false);
 
     setDays(mapWorkoutDays(template.days, false, true));
   };
@@ -350,6 +353,7 @@ export default function CreateWorkoutScreen() {
     setEndDate(workout.endDate?.split("T")[0] || "");
 
     setWorkoutType(workout.type || "FIXED");
+    setSuperserie(workout.superserie ?? false);
 
     setDays(mapWorkoutDays(workout.days, editable));
   };
@@ -486,6 +490,7 @@ export default function CreateWorkoutScreen() {
     name: workoutName,
     reps: Number(globalReps),
     type: workoutType,
+    superserie: workoutType === "FIXED" && superserie,
     userId: Number(selectedUser),
     startDate,
     endDate,
@@ -921,6 +926,7 @@ export default function CreateWorkoutScreen() {
               onChange={(e) => setWorkoutName(e.target.value)}
             />
 
+            {/* FECHAS */}
             <Stack direction="row" spacing={2}>
               <TextField
                 type="date"
@@ -928,6 +934,7 @@ export default function CreateWorkoutScreen() {
                 InputLabelProps={{ shrink: true }}
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
+                fullWidth
               />
 
               <TextField
@@ -936,14 +943,18 @@ export default function CreateWorkoutScreen() {
                 InputLabelProps={{ shrink: true }}
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
+                fullWidth
               />
+            </Stack>
 
+            {/* REPETICIONES, SUPERSERIE Y TIPO */}
+            <Stack direction="row" spacing={2} alignItems="center">
               <TextField
                 select
                 label="Repeticiones globales"
                 value={globalReps}
                 onChange={(e) => setGlobalReps(e.target.value)}
-                sx={{ width: 202 }}
+                sx={{ flex: 1 }}
               >
                 {repOptions.map((opt) => (
                   <MenuItem key={opt.value} value={opt.value}>
@@ -951,6 +962,27 @@ export default function CreateWorkoutScreen() {
                   </MenuItem>
                 ))}
               </TextField>
+
+              <Box
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flex: 1,
+                  border: "1px solid",
+                  borderColor: "divider",
+                  borderRadius: 1,
+                  height: 56,
+                }}
+              >
+                <Checkbox
+                  checked={superserie}
+                  disabled={workoutType === "FREE"}
+                  onChange={(e) => setSuperserie(e.target.checked)}
+                />
+
+                <Typography color={workoutType === "FREE" ? "text.disabled" : "text.primary"}>Superserie</Typography>
+              </Box>
 
               <TextField
                 select
@@ -961,6 +993,10 @@ export default function CreateWorkoutScreen() {
 
                   setWorkoutType(newType);
 
+                  if (newType === "FREE") {
+                    setSuperserie(false);
+                  }
+
                   setDays((prevDays) =>
                     prevDays.map((day) => ({
                       ...day,
@@ -969,6 +1005,7 @@ export default function CreateWorkoutScreen() {
                     })),
                   );
                 }}
+                sx={{ flex: 1 }}
               >
                 <MenuItem value="FIXED">Ejercicios fijos</MenuItem>
                 <MenuItem value="FREE">Ejercicios libres</MenuItem>

@@ -23,6 +23,8 @@ public class WorkoutExercise {
 
     private Integer exerciseOrder;
 
+    private Double plannedWeight;
+
     private Double usedWeight;
 
     private boolean completed = false;

@@ -17,6 +17,7 @@ public record WorkoutFullRequest(
         @NotNull LocalDate endDate,
         @NotNull Boolean closeInProgressWorkout,
         @NotNull WorkoutType type,
+        @NotNull Boolean superserie,
         @NotNull @NotEmpty List<@Valid DayItem> days) {
     public record DayItem(
             @NotBlank @Size(max = 100) String name,

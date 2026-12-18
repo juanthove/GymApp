@@ -26,6 +26,9 @@ public class Workout {
     @Enumerated(EnumType.STRING)
     private WorkoutType type;
 
+    @Column(nullable = false)
+    private boolean superserie = false;
+
     @ManyToOne
     @JoinColumn(name = "user_id")
     @JsonIgnore

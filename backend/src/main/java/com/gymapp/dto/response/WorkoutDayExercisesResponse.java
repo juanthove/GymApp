@@ -10,6 +10,7 @@ public record WorkoutDayExercisesResponse(
         Long id,
         Integer reps,
         WorkoutType type,
+        boolean superserie,
         Set<MuscleType> muscles,
         List<UserExerciseResponse> availableExercises,
         List<WorkoutExerciseResponse> exercises,

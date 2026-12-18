@@ -77,6 +77,7 @@ public class WorkoutExerciseServiceImpl implements WorkoutExerciseService {
         workoutExercise.setWorkoutDay(day);
         workoutExercise.setUserExercise(userExercise);
         workoutExercise.setExerciseOrder(request.exerciseOrder());
+        workoutExercise.setPlannedWeight(userExercise.getWeight());
         workoutExercise.setComment(request.comment());
         return toResponse(workoutExerciseRepository.save(workoutExercise));
     }
@@ -92,6 +93,7 @@ public class WorkoutExerciseServiceImpl implements WorkoutExerciseService {
         workoutExercise.setWorkoutDay(day);
         workoutExercise.setUserExercise(userExercise);
         workoutExercise.setExerciseOrder(request.exerciseOrder());
+        workoutExercise.setPlannedWeight(userExercise.getWeight());
         workoutExercise.setComment(request.comment());
         return toResponse(workoutExerciseRepository.save(workoutExercise));
     }
@@ -170,6 +172,7 @@ public class WorkoutExerciseServiceImpl implements WorkoutExerciseService {
                 workoutExercise.getId(),
                 dayId,
                 workoutExercise.getExerciseOrder(),
+                workoutExercise.getPlannedWeight(),
                 workoutExercise.getComment(),
                 workoutExercise.getUsedWeight(),
                 workoutExercise.isCompleted(),
@@ -193,6 +196,7 @@ public class WorkoutExerciseServiceImpl implements WorkoutExerciseService {
                 response.id(),
                 response.workoutDayId(),
                 response.exerciseOrder(),
+                response.plannedWeight(),
                 response.comment(),
                 response.usedWeight(),
                 response.completed(),

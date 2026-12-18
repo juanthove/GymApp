@@ -104,6 +104,7 @@ export default function ExerciseScreen() {
   const [displayedExercises, setDisplayedExercises] = useState([]);
   const [selectedExerciseIds, setSelectedExerciseIds] = useState([]);
   const [workoutType, setWorkoutType] = useState(null);
+  const [superserie, setSuperserie] = useState(false);
 
   const [reps, setReps] = useState(null);
   const [selectedExercise, setSelectedExercise] = useState(null);
@@ -222,7 +223,7 @@ export default function ExerciseScreen() {
 
     // No hay sets guardados todavía
     if (!data || data.length === 0) {
-      const defaultWeight = selectedExercise?.weight ?? "";
+      const defaultWeight = selectedExercise?.plannedWeight ?? selectedExercise?.weight ?? "";
       const defaultReps = reps ?? "";
 
       const defaultSets = [
@@ -301,6 +302,10 @@ export default function ExerciseScreen() {
       // Orden dentro de la planilla
       workoutOrder: workoutExercise.exerciseOrder,
 
+      // Peso planificado para esta planilla
+      plannedWeight: workoutExercise.plannedWeight,
+      weight: workoutExercise.plannedWeight ?? userExercise.weight,
+
       comment: workoutExercise.comment,
       usedWeight: workoutExercise.usedWeight,
       completed: workoutExercise.completed,
@@ -327,6 +332,7 @@ export default function ExerciseScreen() {
       setReps(workoutDayData.reps ?? null);
 
       setWorkoutType(workoutDayData.type);
+      setSuperserie(workoutDayData.superserie ?? false);
       setWorkoutMuscles(workoutDayData.muscles ?? []);
 
       const exercises = (workoutDayData.exercises ?? []).map(normalizeWorkoutExercise);
@@ -549,12 +555,34 @@ export default function ExerciseScreen() {
     setSelectedExercise(updatedDisplayed.find((e) => e.id === updated.id) || null);
   };
 
-  const handleCompleteClick = (ex) => {
+  const handleCompleteClick = async (ex) => {
+    // Si ya está completado, permitir quitar el completado normalmente
     if (ex.completed) {
-      toggleCompleteExercise(ex);
+      await toggleCompleteExercise(ex);
       return;
     }
 
+    // SUPERSERIE: no solicitar peso para la próxima semana
+    if (superserie) {
+      const usedWeight = Math.max(
+        ex.plannedWeight ?? ex.weight ?? 0,
+        ...sets
+          .flat()
+          .map((s) => Number(s.weight))
+          .filter((w) => Number.isFinite(w) && w > 0),
+      );
+
+      await toggleCompleteExercise(ex, usedWeight, null);
+
+      if (usedWeight > 0) {
+        await checkPersonalRecord(userId, ex.exerciseId, usedWeight);
+      }
+
+      setSelectedExercise(null);
+      return;
+    }
+
+    // PLANILLA NORMAL
     const maxWeight = Math.max(
       ex.weight ?? 0,
       ...sets

@@ -6,6 +6,7 @@ public record WorkoutExerciseResponse(
         Long id,
         Long workoutDayId,
         Integer exerciseOrder,
+        Double plannedWeight,
         String comment,
         Double usedWeight,
         boolean completed,

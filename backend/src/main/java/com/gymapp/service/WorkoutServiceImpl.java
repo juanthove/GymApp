@@ -137,7 +137,7 @@ public class WorkoutServiceImpl implements WorkoutService {
                                 ex.getUserExercise().getExercise().getId(),
                                 ex.getUserExercise().getExercise().getName(),
                                 ex.getExerciseOrder(),
-                                ex.getUserExercise().getWeight(),
+                                ex.getPlannedWeight(),
                                 ex.getComment(),
                                 ex.isCompleted(),
                                 ex.getNextWeight()))
@@ -168,6 +168,7 @@ public class WorkoutServiceImpl implements WorkoutService {
                 workout.getStartDate(),
                 workout.getEndDate(),
                 workout.getType(),
+                workout.isSuperserie(),
                 userId,
                 dayList);
     }
@@ -219,6 +220,7 @@ public class WorkoutServiceImpl implements WorkoutService {
         workout.setEndDate(request.endDate());
         workout.setUser(user);
         workout.setType(request.type());
+        workout.setSuperserie(request.superserie());
 
         workout = workoutRepository.save(workout);
 
@@ -282,11 +284,10 @@ public class WorkoutServiceImpl implements WorkoutService {
                     userExercise.setExercise(exercise);
                     userExercise.setWeight(exData.weight());
 
-                } else if (!finalizedInProgressDays ||
+                } else if (!workout.isSuperserie() && (!finalizedInProgressDays ||
                         (exData.weight() != null &&
                                 (userExercise.getWeight() == null ||
-                                        exData.weight() > userExercise.getWeight()))) {
-
+                                        exData.weight() > userExercise.getWeight())))) {
                     userExercise.setWeight(exData.weight());
                 }
 
@@ -298,6 +299,7 @@ public class WorkoutServiceImpl implements WorkoutService {
                 workoutExercise.setWorkoutDay(day);
                 workoutExercise.setUserExercise(userExercise);
                 workoutExercise.setExerciseOrder(exData.order());
+                workoutExercise.setPlannedWeight(exData.weight());
 
                 workoutExerciseRepository.save(workoutExercise);
             }
@@ -334,6 +336,7 @@ public class WorkoutServiceImpl implements WorkoutService {
         workout.setEndDate(request.endDate());
         workout.setUser(user);
         workout.setType(request.type());
+        workout.setSuperserie(request.superserie());
 
         workoutRepository.save(workout);
 
@@ -455,6 +458,6 @@ public class WorkoutServiceImpl implements WorkoutService {
     private WorkoutResponse toResponse(Workout w) {
         Long userId = w.getUser() != null ? w.getUser().getId() : null;
         return new WorkoutResponse(w.getId(), w.getName(), w.getReps(), w.getStartDate(), w.getEndDate(), w.getType(),
-                userId);
+                w.isSuperserie(), userId);
     }
 }

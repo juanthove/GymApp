@@ -12,6 +12,7 @@ public record WorkoutTemplateFullRequest(
         @NotBlank @Size(max = 100) String name,
         @Size(max = 500) String description,
         @NotNull WorkoutType type,
+        @NotNull boolean superserie,
         @NotNull @NotEmpty List<@Valid DayItem> days) {
     public record DayItem(
             Long id,

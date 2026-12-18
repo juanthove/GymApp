@@ -9,5 +9,6 @@ import jakarta.validation.constraints.NotNull;
 public record WorkoutTemplateRequest(
         @NotBlank @Size(max = 100) String name,
         @Size(max = 500) String description,
-        @NotNull WorkoutType type) {
+        @NotNull WorkoutType type,
+        @NotNull boolean superserie) {
 }

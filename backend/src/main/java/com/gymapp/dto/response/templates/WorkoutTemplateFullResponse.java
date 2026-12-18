@@ -11,6 +11,7 @@ public record WorkoutTemplateFullResponse(
         String name,
         String description,
         WorkoutType type,
+        boolean superserie,
         List<DayItem> days) {
     public record DayItem(
             Long id,

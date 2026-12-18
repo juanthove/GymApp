@@ -59,6 +59,7 @@ public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
         template.setName(request.name());
         template.setDescription(request.description());
         template.setType(request.type());
+        template.setSuperserie(request.superserie());
         template = templateRepo.save(template);
 
         for (WorkoutTemplateFullRequest.DayItem d : request.days()) {
@@ -126,6 +127,7 @@ public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
                 template.getName(),
                 template.getDescription(),
                 template.getType(),
+                template.isSuperserie(),
                 dayList);
     }
 
@@ -139,7 +141,7 @@ public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
         template.setName(request.name());
         template.setDescription(request.description());
         template.setType(request.type());
-
+        template.setSuperserie(request.superserie());
         templateRepo.save(template);
 
         // Traer existentes
@@ -261,6 +263,7 @@ public class WorkoutTemplateServiceImpl implements WorkoutTemplateService {
                 template.getId(),
                 template.getName(),
                 template.getDescription(),
-                template.getType());
+                template.getType(),
+                template.isSuperserie());
     }
 }

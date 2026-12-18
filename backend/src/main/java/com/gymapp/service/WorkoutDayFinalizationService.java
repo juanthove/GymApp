@@ -72,20 +72,25 @@ public class WorkoutDayFinalizationService {
                     continue;
                 }
 
-                UserExercise userExercise = exercise.getUserExercise();
-                Double currentWeight = userExercise.getWeight();
-
-                Double nextWeight = currentWeight == null
-                        ? usedWeight
-                        : Math.max(currentWeight, usedWeight);
-
                 exercise.setUsedWeight(usedWeight);
-                exercise.setNextWeight(nextWeight);
                 exercise.setCompleted(true);
 
-                if (currentWeight == null || usedWeight > currentWeight) {
-                    userExercise.setWeight(usedWeight);
-                    userExerciseRepository.save(userExercise);
+                if (!day.getWorkout().isSuperserie()) {
+                    UserExercise userExercise = exercise.getUserExercise();
+                    Double currentWeight = userExercise.getWeight();
+
+                    Double nextWeight = currentWeight == null
+                            ? usedWeight
+                            : Math.max(currentWeight, usedWeight);
+
+                    exercise.setNextWeight(nextWeight);
+
+                    if (currentWeight == null || usedWeight > currentWeight) {
+                        userExercise.setWeight(usedWeight);
+                        userExerciseRepository.save(userExercise);
+                    }
+                } else {
+                    exercise.setNextWeight(null);
                 }
 
                 workoutExerciseRepository.save(exercise);

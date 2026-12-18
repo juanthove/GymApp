@@ -333,6 +333,7 @@ public class WorkoutDayServiceImpl implements WorkoutDayService {
         Workout workout = day.getWorkout();
         Integer reps = workout.getReps();
         WorkoutType type = workout.getType();
+        boolean superserie = workout.isSuperserie();
         Long userId = workout.getUser().getId();
 
         List<WorkoutExercise> exercises = workoutExerciseRepository
@@ -395,6 +396,7 @@ public class WorkoutDayServiceImpl implements WorkoutDayService {
                 dayId,
                 reps,
                 type,
+                superserie,
                 day.getMuscles(),
                 availableExercises,
                 exerciseResponses,
@@ -667,6 +669,7 @@ public class WorkoutDayServiceImpl implements WorkoutDayService {
                 workoutExercise.getId(),
                 dayId,
                 workoutExercise.getExerciseOrder(),
+                workoutExercise.getPlannedWeight(),
                 workoutExercise.getComment(),
                 workoutExercise.getUsedWeight(),
                 workoutExercise.isCompleted(),

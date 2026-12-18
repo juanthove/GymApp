@@ -67,6 +67,7 @@ export default function CreateWorkoutTemplateScreen() {
   const [days, setDays] = useState([]);
 
   const [templateType, setTemplateType] = useState("FIXED");
+  const [superserie, setSuperserie] = useState(false);
 
   const { message, messageType, showMessage, clearMessage } = useSnackbar();
 
@@ -116,6 +117,7 @@ export default function CreateWorkoutTemplateScreen() {
     setDescription("");
     setDays([]);
     setTemplateType("FIXED");
+    setSuperserie(false);
     setExpandedDays([]);
   };
 
@@ -166,6 +168,7 @@ export default function CreateWorkoutTemplateScreen() {
     setName(template.name || "");
     setDescription(template.description || "");
     setTemplateType(template.type || "FIXED");
+    setSuperserie(template.superserie || false);
 
     const loadedDays = template.days.map((day) => ({
       id: day.id,
@@ -295,6 +298,7 @@ export default function CreateWorkoutTemplateScreen() {
         name,
         description,
         type: templateType,
+        superserie,
         days: days.map((day, index) => ({
           id: update ? day.id || null : null,
           name: day.name,
@@ -461,27 +465,49 @@ export default function CreateWorkoutTemplateScreen() {
               onChange={(e) => setDescription(e.target.value)}
             />
 
-            <TextField
-              select
-              label="Tipo de ejercicios"
-              value={templateType}
-              onChange={(e) => {
-                const newType = e.target.value;
+            <Stack direction="row" spacing={2} alignItems="center">
+              <TextField
+                select
+                fullWidth
+                label="Tipo de ejercicios"
+                value={templateType}
+                disabled={superserie}
+                onChange={(e) => {
+                  const newType = e.target.value;
 
-                setTemplateType(newType);
+                  setTemplateType(newType);
 
-                setDays((prevDays) =>
-                  prevDays.map((day) => ({
-                    ...day,
-                    exercises: [],
-                    muscles: [],
-                  })),
-                );
-              }}
-            >
-              <MenuItem value="FIXED">Ejercicios fijos</MenuItem>
-              <MenuItem value="FREE">Ejercicios libres</MenuItem>
-            </TextField>
+                  setDays((prevDays) =>
+                    prevDays.map((day) => ({
+                      ...day,
+                      exercises: [],
+                      muscles: [],
+                    })),
+                  );
+                }}
+              >
+                <MenuItem value="FIXED">Ejercicios fijos</MenuItem>
+                <MenuItem value="FREE">Ejercicios libres</MenuItem>
+              </TextField>
+
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={superserie}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setSuperserie(checked);
+
+                      if (checked) {
+                        setTemplateType("FIXED");
+                      }
+                    }}
+                  />
+                }
+                label="Superserie"
+                sx={{ whiteSpace: "nowrap" }}
+              />
+            </Stack>
 
             {days.map((day, dayIndex) => (
               <Accordion

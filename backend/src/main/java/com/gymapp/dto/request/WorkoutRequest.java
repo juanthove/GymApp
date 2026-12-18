@@ -13,5 +13,6 @@ public record WorkoutRequest(
         @NotNull LocalDate startDate,
         @NotNull LocalDate endDate,
         @NotNull WorkoutType type,
+        @NotNull Boolean superserie,
         @NotNull Long userId) {
 }
