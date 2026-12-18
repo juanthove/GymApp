@@ -6,7 +6,7 @@ import backgroundImg from "../assets/gymproIcon.png";
 
 import { normalizeText } from "../utils/stringUtils";
 
-import { muscleLabels, sortMuscles } from "../config/muscleConfig";
+import { muscleLabels, sortMuscles, typeOrder } from "../config/muscleConfig";
 
 import { getUsers, getCurrentWorkout, setCurrentWorkout, getUserById } from "../services/userService";
 import { getUserExercises } from "../services/userExerciseService";
@@ -136,12 +136,22 @@ export default function CreateWorkoutScreen() {
     loadTemplates();
   }, []);
 
-  const selectableExercises = userExercises.map((ue) => ({
-    ...ue,
-    id: ue.exerciseId,
-    name: ue.exerciseName,
-    userExerciseId: ue.id,
-  }));
+  const selectableExercises = userExercises
+    .map((ue) => ({
+      ...ue,
+      id: ue.exerciseId,
+      name: ue.exerciseName,
+      userExerciseId: ue.id,
+    }))
+    .sort((a, b) => {
+      // Primero ordenar por tipo de ejercicio
+      const typeDiff = (typeOrder[a.type] ?? 99) - (typeOrder[b.type] ?? 99);
+
+      if (typeDiff !== 0) return typeDiff;
+
+      // Después ordenar por el orden del ejercicio
+      return (a.exerciseOrder ?? 0) - (b.exerciseOrder ?? 0);
+    });
 
   const validationError = (message) => {
     showMessage(message, "warning");

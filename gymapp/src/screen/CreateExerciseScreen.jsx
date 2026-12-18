@@ -43,7 +43,7 @@ import AnimatedDialog from "../components/AnimatedDialog";
 import SortableList from "../components/sortable/SortableList";
 import SortableItem from "../components/sortable/SortableItem";
 
-import { muscleLabels, typeLabels, modeLabels } from "../config/muscleConfig";
+import { muscleLabels, typeLabels, modeLabels, sortMuscles } from "../config/muscleConfig";
 import { normalizeText } from "../utils/stringUtils";
 
 export default function CreateExerciseScreen() {
@@ -642,7 +642,7 @@ export default function CreateExerciseScreen() {
                   variant="scrollable"
                   scrollButtons="auto"
                 >
-                  {availableMuscles.map((muscle) => (
+                  {sortMuscles(availableMuscles).map((muscle) => (
                     <Tab
                       key={muscle}
                       value={muscle}

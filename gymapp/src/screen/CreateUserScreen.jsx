@@ -48,6 +48,7 @@ export default function CreateUserScreen() {
 
   const [name, setName] = useState("");
   const [surname, setSurname] = useState("");
+  const [gender, setGender] = useState("");
   const [gymDays, setGymDays] = useState("");
   const [levels, setLevels] = useState([]);
   const [selectedLevel, setSelectedLevel] = useState("");
@@ -86,6 +87,7 @@ export default function CreateUserScreen() {
     setCurrentUser(null);
     setName("");
     setSurname("");
+    setGender("");
     setGymDays("");
     setImage(null);
     setPreview(null);
@@ -111,6 +113,7 @@ export default function CreateUserScreen() {
     setCurrentUser(user);
     setName(user.name);
     setSurname(user.surname);
+    setGender(user.gender || "");
     setGymDays(user.gymDaysPerWeek || "");
     setSelectedLevel(user.userLevelId || "");
     setImage(null);
@@ -130,6 +133,10 @@ export default function CreateUserScreen() {
 
     if (!surname.trim()) {
       return validationError("El apellido es obligatorio");
+    }
+
+    if (!gender) {
+      return validationError("Debes seleccionar el género");
     }
 
     if (!gymDays) {
@@ -184,6 +191,7 @@ export default function CreateUserScreen() {
   const payload = {
     name,
     surname,
+    gender,
     gymDaysPerWeek: Number(gymDays),
     userLevelId: selectedLevel,
   };
@@ -337,6 +345,11 @@ export default function CreateUserScreen() {
 
             <TextField label="Nombre" value={name} onChange={(e) => setName(e.target.value)} />
             <TextField label="Apellido" value={surname} onChange={(e) => setSurname(e.target.value)} />
+
+            <TextField select label="Género" value={gender} onChange={(e) => setGender(e.target.value)}>
+              <MenuItem value="MALE">Masculino</MenuItem>
+              <MenuItem value="FEMALE">Femenino</MenuItem>
+            </TextField>
 
             <TextField
               label="Días por semana en el gimnasio"

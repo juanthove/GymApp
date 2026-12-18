@@ -12,5 +12,6 @@ public record WorkoutExerciseResponse(
         Double nextWeight,
         boolean selected,
         LocalDate lastPerformedDate,
-        UserExerciseResponse userExercise) {
+        UserExerciseResponse userExercise,
+        ExerciseRecordsResponse exerciseRecords) {
 }

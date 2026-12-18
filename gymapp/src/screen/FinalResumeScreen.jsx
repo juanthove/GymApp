@@ -39,15 +39,17 @@ export default function FinalResumeScreen() {
   }, []);
 
   const loadData = async () => {
-    const u = await getUserById(userId);
-    setUser(u);
+    try {
+      const [u, summary] = await Promise.all([getUserById(userId), getWorkoutDaySummary(userId, workoutDayId)]);
 
-    const summary = await getWorkoutDaySummary(userId, workoutDayId);
-
-    setTotalVolume(summary.totalVolume ?? 0);
-    setMuscleVolume(summary.muscleVolumes ?? []);
-    setDuration(summary.durationMinutes ?? 0);
-    setTotalExercises(summary.totalExercises ?? 0);
+      setUser(u);
+      setTotalVolume(summary.totalVolume ?? 0);
+      setMuscleVolume(summary.muscleVolumes ?? []);
+      setDuration(summary.durationMinutes ?? 0);
+      setTotalExercises(summary.totalExercises ?? 0);
+    } catch (error) {
+      console.error("Error al cargar el resumen del día:", error);
+    }
   };
 
   //ENTRADA (fade + scale)
@@ -102,22 +104,15 @@ export default function FinalResumeScreen() {
     try {
       const current = await getCurrentWorkout(userId);
 
-      if (!current) {
-        return false;
-      }
+      if (!current) return false;
 
       const workout = await getWorkoutById(current.id);
 
-      for (const day of workout.days) {
-        const status = await getWorkoutDayStatus(day.id);
+      const statuses = await Promise.all(workout.days.map((day) => getWorkoutDayStatus(day.id)));
 
-        if (status === "IN_PROGRESS") {
-          return true;
-        }
-      }
-
-      return false;
-    } catch {
+      return statuses.includes("IN_PROGRESS");
+    } catch (error) {
+      console.error("Error al comprobar días en curso:", error);
       return false;
     }
   };

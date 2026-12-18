@@ -2,6 +2,7 @@ package com.gymapp.service;
 
 import com.gymapp.dto.request.WorkoutDayRequest;
 import com.gymapp.dto.response.ExerciseAlertResponse;
+import com.gymapp.dto.response.ExerciseRecordsResponse;
 import com.gymapp.dto.response.RuleAlertResponse;
 import com.gymapp.dto.response.TrainingSummaryResponse;
 import com.gymapp.dto.response.UserExerciseResponse;
@@ -98,6 +99,9 @@ public class WorkoutDayServiceImpl implements WorkoutDayService {
 
     @Autowired
     private UserExerciseRepository userExerciseRepository;
+
+    @Autowired
+    private PersonalRecordService personalRecordService;
 
     @Override
     public List<WorkoutDayResponse> getAllWorkoutDays() {
@@ -654,6 +658,11 @@ public class WorkoutDayServiceImpl implements WorkoutDayService {
                         dayId,
                         workoutExercise.getId());
 
+        ExerciseRecordsResponse records = workoutExercise.getUserExercise() != null
+                ? personalRecordService.getExerciseRecords(
+                        workoutExercise.getUserExercise().getExercise().getId())
+                : null;
+
         return new WorkoutExerciseResponse(
                 workoutExercise.getId(),
                 dayId,
@@ -664,7 +673,8 @@ public class WorkoutDayServiceImpl implements WorkoutDayService {
                 workoutExercise.getNextWeight(),
                 selected,
                 lastPerformedDate,
-                userExerciseResponse);
+                userExerciseResponse,
+                records);
     }
 
     private UserExerciseResponse toUserExerciseResponse(UserExercise userExercise) {

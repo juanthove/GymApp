@@ -39,6 +39,9 @@ public class WorkoutExerciseServiceImpl implements WorkoutExerciseService {
     @Autowired
     private WorkoutSetRepository workoutSetRepository;
 
+    @Autowired
+    private PersonalRecordService personalRecordService;
+
     @Override
     public List<WorkoutExerciseResponse> getAllWorkoutExercises() {
         return workoutExerciseRepository.findAll().stream().map(this::toResponse).toList();
@@ -173,7 +176,31 @@ public class WorkoutExerciseServiceImpl implements WorkoutExerciseService {
                 workoutExercise.getNextWeight(),
                 selected,
                 null,
-                userExerciseResponse);
+                userExerciseResponse,
+                null);
+    }
+
+    // Response con los records
+    private WorkoutExerciseResponse toResponseWithRecords(WorkoutExercise workoutExercise) {
+
+        WorkoutExerciseResponse response = toResponse(workoutExercise);
+
+        Long exerciseId = workoutExercise.getUserExercise()
+                .getExercise()
+                .getId();
+
+        return new WorkoutExerciseResponse(
+                response.id(),
+                response.workoutDayId(),
+                response.exerciseOrder(),
+                response.comment(),
+                response.usedWeight(),
+                response.completed(),
+                response.nextWeight(),
+                response.selected(),
+                response.lastPerformedDate(),
+                response.userExercise(),
+                personalRecordService.getExerciseRecords(exerciseId));
     }
 
     @Override
@@ -193,7 +220,7 @@ public class WorkoutExerciseServiceImpl implements WorkoutExerciseService {
 
             selectedWorkoutExerciseService.markSelected(dayId, workoutExercise.getId());
 
-            return toResponse(workoutExercise);
+            return toResponseWithRecords(workoutExercise);
         }
 
         // FREE: recibimos el ID del UserExercise.
@@ -211,7 +238,7 @@ public class WorkoutExerciseServiceImpl implements WorkoutExerciseService {
 
         if (existing != null) {
             selectedWorkoutExerciseService.markSelected(dayId, existing.getId());
-            return toResponse(existing);
+            return toResponseWithRecords(existing);
         }
 
         // Crear el WorkoutExercise reutilizando el método existente.
@@ -227,17 +254,9 @@ public class WorkoutExerciseServiceImpl implements WorkoutExerciseService {
         selectedWorkoutExerciseService.markSelected(dayId, response.id());
 
         // Devolverlo para que el frontend pueda incorporarlo a su estado.
-        return new WorkoutExerciseResponse(
-                response.id(),
-                response.workoutDayId(),
-                response.exerciseOrder(),
-                response.comment(),
-                response.usedWeight(),
-                response.completed(),
-                response.nextWeight(),
-                true,
-                response.lastPerformedDate(),
-                response.userExercise());
+        return toResponseWithRecords(
+                workoutExerciseRepository.findById(response.id())
+                        .orElseThrow(() -> new ResourceNotFoundException("WorkoutExercise not found")));
     }
 
     @Override

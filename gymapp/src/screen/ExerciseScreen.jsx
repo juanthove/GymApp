@@ -7,6 +7,9 @@ import ClearIcon from "@mui/icons-material/Clear";
 import VideoLibraryIcon from "@mui/icons-material/VideoLibrary";
 import ImageIcon from "@mui/icons-material/Image";
 import FitnessCenterIcon from "@mui/icons-material/FitnessCenter";
+import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
+import Person4Icon from "@mui/icons-material/Person4";
+import Person2Icon from "@mui/icons-material/Person2";
 
 import SettingsAccessibilityIcon from "@mui/icons-material/SettingsAccessibility";
 import CheckBoxIcon from "@mui/icons-material/CheckBox";
@@ -46,7 +49,7 @@ import {
 
 import { checkPersonalRecord } from "../services/personalRecordService";
 
-import { getUserById } from "../services/userService";
+import { getUserById, getUserImageUrl } from "../services/userService";
 
 import GymCard from "../components/GymCard";
 import BackButton from "../components/BackButton";
@@ -74,6 +77,7 @@ import {
   IconButton,
   InputAdornment,
   Checkbox,
+  Avatar,
 } from "@mui/material";
 
 import GroupIcon from "@mui/icons-material/Group";
@@ -303,6 +307,8 @@ export default function ExerciseScreen() {
       nextWeight: workoutExercise.nextWeight,
       selected: workoutExercise.selected,
       lastPerformedDate: workoutExercise.lastPerformedDate,
+
+      exerciseRecords: workoutExercise.exerciseRecords,
     };
   };
 
@@ -1350,13 +1356,15 @@ export default function ExerciseScreen() {
             ) : null}
 
             <Stack spacing={2} alignItems="center" textAlign="center" mt={2}>
-              <Typography fontSize={"1.5em"}>
-                Peso: <b>{selectedExercise?.weight ?? 0} kg</b>
-              </Typography>
+              <Stack direction="row" spacing={10} alignItems="center">
+                <Typography fontSize={"1.5em"}>
+                  Peso: <b>{selectedExercise?.weight ?? 0} kg</b>
+                </Typography>
 
-              <Typography fontSize={"1.5em"}>
-                Repeticiones: <b>{reps ?? "-"}</b>
-              </Typography>
+                <Typography fontSize={"1.5em"}>
+                  Repeticiones: <b>{reps ?? "-"}</b>
+                </Typography>
+              </Stack>
 
               {selectedExercise?.mode === "DUMBBEL" && (
                 <FitnessCenterIcon
@@ -1392,6 +1400,158 @@ export default function ExerciseScreen() {
                 </Typography>
               )}
             </Stack>
+
+            {/* RÉCORDS DEL EJERCICIO */}
+            {selectedExercise?.exerciseRecords && (
+              <Box sx={{ width: "100%", mt: 2 }}>
+                {/* TÍTULO */}
+                <Stack direction="row" alignItems="center" justifyContent="center" spacing={1} sx={{ mb: 1.5 }}>
+                  <EmojiEventsIcon
+                    sx={{
+                      fontSize: 32,
+                      color: "#d69e00",
+                    }}
+                  />
+
+                  <Typography
+                    sx={{
+                      fontSize: "1.5rem",
+                      fontWeight: 800,
+                    }}
+                  >
+                    Máximo peso levantado
+                  </Typography>
+                </Stack>
+
+                {/* RÉCORDS MASCULINO Y FEMENINO */}
+                <Stack direction="row" alignItems="center" justifyContent="center" sx={{ width: "100%" }}>
+                  {/* HOMBRE */}
+                  <Box
+                    sx={{
+                      flex: 1,
+                      textAlign: "center",
+                      px: 1,
+                      minWidth: 0,
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                    }}
+                  >
+                    {selectedExercise.exerciseRecords.maleRecord ? (
+                      <>
+                        <Avatar
+                          src={
+                            selectedExercise.exerciseRecords.maleRecord.image
+                              ? getUserImageUrl(selectedExercise.exerciseRecords.maleRecord.image)
+                              : undefined
+                          }
+                          alt="Foto del usuario"
+                          sx={{ width: 55, height: 55, mb: 0.5 }}
+                        >
+                          <Person4Icon sx={{ fontSize: "2.5rem" }} />
+                        </Avatar>
+
+                        <Typography sx={{ fontSize: "1.3rem", overflowWrap: "anywhere" }}>
+                          {selectedExercise.exerciseRecords.maleRecord.name}{" "}
+                          {selectedExercise.exerciseRecords.maleRecord.surname}
+                        </Typography>
+
+                        <Typography sx={{ fontSize: "1.6rem" }}>
+                          {selectedExercise.exerciseRecords.maleRecord.weight} kg
+                        </Typography>
+                      </>
+                    ) : (
+                      <>
+                        <Avatar sx={{ width: 55, height: 55, mb: 0.5 }}>
+                          <Person4Icon sx={{ fontSize: "2.5rem" }} />
+                        </Avatar>
+
+                        <Typography sx={{ fontSize: "1.3rem" }}>Sin récord</Typography>
+
+                        <Typography sx={{ fontSize: "1.6rem" }}>-</Typography>
+                      </>
+                    )}
+                  </Box>
+
+                  {/* SEPARADOR */}
+                  <Box
+                    sx={{
+                      width: "2px",
+                      height: 120,
+                      backgroundColor: "rgba(128,128,128,0.5)",
+                      flexShrink: 0,
+                    }}
+                  />
+
+                  {/* MUJER */}
+                  <Box
+                    sx={{
+                      flex: 1,
+                      textAlign: "center",
+                      px: 1,
+                      minWidth: 0,
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                    }}
+                  >
+                    {selectedExercise.exerciseRecords.femaleRecord ? (
+                      <>
+                        <Avatar
+                          src={
+                            selectedExercise.exerciseRecords.femaleRecord.image
+                              ? getUserImageUrl(selectedExercise.exerciseRecords.femaleRecord.image)
+                              : undefined
+                          }
+                          alt="Foto de la usuaria"
+                          sx={{
+                            width: 55,
+                            height: 55,
+                            mb: 0.5,
+                          }}
+                        >
+                          <Person2Icon sx={{ fontSize: "2.5rem" }} />
+                        </Avatar>
+
+                        <Typography
+                          sx={{
+                            fontSize: "1.3rem",
+                            overflowWrap: "anywhere",
+                          }}
+                        >
+                          {selectedExercise.exerciseRecords.femaleRecord.name}{" "}
+                          {selectedExercise.exerciseRecords.femaleRecord.surname}
+                        </Typography>
+
+                        <Typography
+                          sx={{
+                            fontSize: "1.6rem",
+                          }}
+                        >
+                          {selectedExercise.exerciseRecords.femaleRecord.weight} kg
+                        </Typography>
+                      </>
+                    ) : (
+                      <>
+                        <Avatar
+                          sx={{
+                            width: 55,
+                            height: 55,
+                            mb: 0.5,
+                          }}
+                        >
+                          <Person2Icon sx={{ fontSize: "2.5rem" }} />
+                        </Avatar>
+
+                        <Typography sx={{ fontSize: "1.3rem" }}>Sin récord</Typography>
+
+                        <Typography sx={{ fontSize: "1.6rem" }}>-</Typography>
+                      </>
+                    )}
+                  </Box>
+                </Stack>
+              </Box>
+            )}
 
             {registerSets && (
               <Stack spacing={3} sx={{ mt: 3 }}>

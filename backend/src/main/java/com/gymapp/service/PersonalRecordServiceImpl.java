@@ -1,9 +1,12 @@
 package com.gymapp.service;
 
 import com.gymapp.dto.request.PersonalRecordRequest;
+import com.gymapp.dto.response.ExerciseRecordsResponse;
 import com.gymapp.dto.response.PersonalRecordResponse;
+import com.gymapp.dto.response.UserRecordResponse;
 import com.gymapp.exception.ResourceNotFoundException;
 import com.gymapp.model.Exercise;
+import com.gymapp.model.Gender;
 import com.gymapp.model.PersonalRecord;
 import com.gymapp.model.User;
 import com.gymapp.repository.ExerciseRepository;
@@ -108,6 +111,39 @@ public class PersonalRecordServiceImpl implements PersonalRecordService {
     private Exercise findExercise(Long exerciseId) {
         return exerciseRepository.findById(exerciseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Ejercicio no encontrado"));
+    }
+
+    @Override
+    public ExerciseRecordsResponse getExerciseRecords(Long exerciseId) {
+
+        PersonalRecord maleRecord = personalRecordRepository
+                .findFirstByExercise_IdAndUser_GenderOrderByWeightDescDateDesc(
+                        exerciseId, Gender.MALE)
+                .orElse(null);
+
+        PersonalRecord femaleRecord = personalRecordRepository
+                .findFirstByExercise_IdAndUser_GenderOrderByWeightDescDateDesc(
+                        exerciseId, Gender.FEMALE)
+                .orElse(null);
+
+        return new ExerciseRecordsResponse(
+                toUserRecordResponse(maleRecord),
+                toUserRecordResponse(femaleRecord));
+    }
+
+    private UserRecordResponse toUserRecordResponse(PersonalRecord pr) {
+        if (pr == null) {
+            return null;
+        }
+
+        User user = pr.getUser();
+
+        return new UserRecordResponse(
+                user.getId(),
+                user.getName(),
+                user.getSurname(),
+                user.getImage(),
+                pr.getWeight().doubleValue());
     }
 
     private PersonalRecordResponse toResponse(PersonalRecord pr) {
