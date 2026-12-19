@@ -7,6 +7,7 @@ public record UserResponse(
         String name,
         String surname,
         Gender gender,
+        Double weight,
         boolean logged,
         Integer gymDaysPerWeek,
         String image,

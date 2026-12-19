@@ -1,6 +1,7 @@
 package com.gymapp.service;
 
 import com.gymapp.dto.request.UserRequest;
+import com.gymapp.dto.request.UserSettingsRequest;
 import com.gymapp.dto.response.UserResponse;
 import com.gymapp.dto.response.WorkoutResponse;
 import com.gymapp.exception.ConflictException;
@@ -111,6 +112,7 @@ public class UserServiceImpl implements UserService {
             user.setName(request.name());
             user.setSurname(request.surname());
             user.setGender(request.gender());
+            user.setWeight(request.weight());
             user.setGymDaysPerWeek(request.gymDaysPerWeek());
             UserLevel level = userLevelRepository.findById(request.userLevelId())
                     .orElseThrow(() -> new ResourceNotFoundException("Nivel no encontrado"));
@@ -133,6 +135,7 @@ public class UserServiceImpl implements UserService {
         user.setName(request.name());
         user.setSurname(request.surname());
         user.setGender(request.gender());
+        user.setWeight(request.weight());
         user.setGymDaysPerWeek(request.gymDaysPerWeek());
         user.setUserLevel(level);
 
@@ -259,22 +262,28 @@ public class UserServiceImpl implements UserService {
         return toWorkoutResponse(user.getCurrentWorkout());
     }
 
+    @Override
     @Transactional
-    public UserResponse configRegisterSets(Long id, Boolean registerSets) {
+    public UserResponse updateUserSettings(Long id, UserSettingsRequest request) {
+
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
 
-        if (user.isRegisterSets() && !registerSets) {
+        if (request.registerSets() != null) {
 
-            if (user.getCurrentWorkout() != null) {
+            if (user.isRegisterSets() && !request.registerSets()) {
 
-                workoutSetRepository.deleteSetsFromInProgressIncompleteExercises(
-                        user.getId(),
-                        user.getCurrentWorkout().getId());
+                if (user.getCurrentWorkout() != null) {
+                    workoutSetRepository.deleteSetsFromInProgressIncompleteExercises(
+                            user.getId(),
+                            user.getCurrentWorkout().getId());
+                }
             }
+
+            user.setRegisterSets(request.registerSets());
         }
 
-        user.setRegisterSets(registerSets);
+        user.setWeight(request.weight());
 
         return toResponse(userRepository.save(user));
     }
@@ -299,6 +308,7 @@ public class UserServiceImpl implements UserService {
                 user.getName(),
                 user.getSurname(),
                 user.getGender(),
+                user.getWeight(),
                 user.isLogged(),
                 user.getGymDaysPerWeek(),
                 user.getImage(),

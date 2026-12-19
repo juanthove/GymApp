@@ -1,6 +1,7 @@
 package com.gymapp.service;
 
 import com.gymapp.dto.request.UserRequest;
+import com.gymapp.dto.request.UserSettingsRequest;
 import com.gymapp.dto.response.UserResponse;
 import com.gymapp.dto.response.WorkoutResponse;
 import org.springframework.core.io.Resource;
@@ -42,6 +43,6 @@ public interface UserService {
 
     WorkoutResponse getCurrentWorkout(Long id);
 
-    UserResponse configRegisterSets(Long id, Boolean registerSets);
+    UserResponse updateUserSettings(Long id, UserSettingsRequest request);
 
 }

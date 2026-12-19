@@ -52,6 +52,7 @@ export default function CreateUserScreen() {
   const [gymDays, setGymDays] = useState("");
   const [levels, setLevels] = useState([]);
   const [selectedLevel, setSelectedLevel] = useState("");
+  const [weight, setWeight] = useState("");
 
   const [image, setImage] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -89,6 +90,7 @@ export default function CreateUserScreen() {
     setSurname("");
     setGender("");
     setGymDays("");
+    setWeight("");
     setImage(null);
     setPreview(null);
     setDeleteImageChecked(false);
@@ -116,6 +118,7 @@ export default function CreateUserScreen() {
     setGender(user.gender || "");
     setGymDays(user.gymDaysPerWeek || "");
     setSelectedLevel(user.userLevelId || "");
+    setWeight(user.weight != null ? String(user.weight) : "");
     setImage(null);
     setDeleteImageChecked(false);
     setPreview(user.image ? getUserImageUrl(user.image) : null);
@@ -145,6 +148,14 @@ export default function CreateUserScreen() {
 
     if (gymDays < 1 || gymDays > 7) {
       return validationError("Los días de gimnasio deben ser entre 1 y 7");
+    }
+
+    if (weight.trim() !== "") {
+      const parsedWeight = Number(weight);
+
+      if (!Number.isFinite(parsedWeight) || parsedWeight <= 0) {
+        return validationError("El peso corporal debe ser mayor a 0");
+      }
     }
 
     if (!selectedLevel) {
@@ -192,6 +203,7 @@ export default function CreateUserScreen() {
     name,
     surname,
     gender,
+    weight: weight.trim() === "" ? null : Number(weight),
     gymDaysPerWeek: Number(gymDays),
     userLevelId: selectedLevel,
   };
@@ -350,6 +362,18 @@ export default function CreateUserScreen() {
               <MenuItem value="MALE">Masculino</MenuItem>
               <MenuItem value="FEMALE">Femenino</MenuItem>
             </TextField>
+
+            <TextField
+              label="Peso corporal (kg)"
+              type="number"
+              inputProps={{
+                min: 0,
+                step: 0.1,
+              }}
+              value={weight}
+              onChange={(e) => setWeight(e.target.value)}
+              helperText="Opcional. Se utiliza para calcular el aporte del peso corporal en los ejercicios."
+            />
 
             <TextField
               label="Días por semana en el gimnasio"

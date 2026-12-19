@@ -12,6 +12,7 @@ public record ExerciseResponse(
         ExerciseMode mode,
         MuscleType muscle,
         Integer exerciseOrder,
+        Double bodyWeightFactor,
         String image,
         String video,
         String icon) {

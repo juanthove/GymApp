@@ -331,6 +331,10 @@ public class WorkoutSetServiceImpl implements WorkoutSetService {
 
         User user = resolveUserFromWorkoutExercise(workoutExercise);
 
+        Double userWeight = user.getWeight();
+        Double bodyWeightFactor = workoutExercise.getUserExercise()
+                .getExercise().getBodyWeightFactor();
+
         WorkoutSet workoutSet = new WorkoutSet();
         workoutSet.setUser(user);
         workoutSet.setWorkoutExercise(workoutExercise);
@@ -339,6 +343,10 @@ public class WorkoutSetServiceImpl implements WorkoutSetService {
         workoutSet.setWeight(request.weight());
         workoutSet.setMultiplier(
                 request.multiplier() != null ? request.multiplier() : 1);
+        workoutSet.setBodyWeightContribution(
+                userWeight != null && bodyWeightFactor != null
+                        ? userWeight * bodyWeightFactor
+                        : 0.0);
         workoutSet.setSide(request.side());
         workoutSet.setPerformedAt(LocalDateTime.now());
 
@@ -355,6 +363,10 @@ public class WorkoutSetServiceImpl implements WorkoutSetService {
 
         User user = resolveUserFromWorkoutExercise(workoutExercise);
 
+        Double userWeight = user.getWeight();
+        Double bodyWeightFactor = workoutExercise.getUserExercise()
+                .getExercise().getBodyWeightFactor();
+
         workoutSet.setUser(user);
         workoutSet.setWorkoutExercise(workoutExercise);
         workoutSet.setSetNumber(request.setNumber());
@@ -362,6 +374,10 @@ public class WorkoutSetServiceImpl implements WorkoutSetService {
         workoutSet.setWeight(request.weight());
         workoutSet.setMultiplier(
                 request.multiplier() != null ? request.multiplier() : 1);
+        workoutSet.setBodyWeightContribution(
+                userWeight != null && bodyWeightFactor != null
+                        ? userWeight * bodyWeightFactor
+                        : 0.0);
         workoutSet.setSide(request.side());
         if (workoutSet.getPerformedAt() == null) {
             workoutSet.setPerformedAt(LocalDateTime.now());

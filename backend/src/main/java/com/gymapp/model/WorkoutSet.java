@@ -32,6 +32,8 @@ public class WorkoutSet {
 
     private Integer multiplier = 1;
 
+    private Double bodyWeightContribution = 0.0;
+
     private ExerciseSide side;
 
     private LocalDateTime performedAt;

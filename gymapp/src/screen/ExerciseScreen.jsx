@@ -443,16 +443,15 @@ export default function ExerciseScreen() {
       return true;
     })
     .sort((a, b) => {
-      const typeDiff = (typeOrder[a.type] ?? 99) - (typeOrder[b.type] ?? 99);
+      if (workoutType === "FIXED") {
+        return (a.workoutOrder ?? 0) - (b.workoutOrder ?? 0);
+      }
+
+      const typeDiff = (typeOrder[a.type] ?? 999) - (typeOrder[b.type] ?? 999);
 
       if (typeDiff !== 0) return typeDiff;
 
-      // Después respetar el orden correspondiente al tipo de entrenamiento
-      const orderA = workoutType === "FIXED" ? a.workoutOrder : a.exerciseOrder;
-
-      const orderB = workoutType === "FIXED" ? b.workoutOrder : b.exerciseOrder;
-
-      return (orderA ?? 0) - (orderB ?? 0);
+      return (a.exerciseOrder ?? 0) - (b.exerciseOrder ?? 0);
     });
 
   const toggleSelectedExercise = async (ex) => {

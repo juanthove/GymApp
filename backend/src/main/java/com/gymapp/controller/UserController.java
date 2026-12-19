@@ -1,6 +1,7 @@
 package com.gymapp.controller;
 
 import com.gymapp.dto.request.UserRequest;
+import com.gymapp.dto.request.UserSettingsRequest;
 import com.gymapp.dto.response.UserAchievementResponse;
 import com.gymapp.dto.response.UserResponse;
 import com.gymapp.dto.response.WorkoutResponse;
@@ -113,12 +114,12 @@ public class UserController {
         return userAchievementService.getUserAchievements(userId);
     }
 
-    @PatchMapping("/{id}/register-sets")
-    public UserResponse configRegisterSets(
+    @PatchMapping("/{id}/settings")
+    public UserResponse updateUserSettings(
             @PathVariable Long id,
-            @RequestBody Boolean registerSets) {
+            @Valid @RequestBody UserSettingsRequest request) {
 
-        return userService.configRegisterSets(id, registerSets);
+        return userService.updateUserSettings(id, request);
     }
 
 }

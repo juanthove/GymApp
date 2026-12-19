@@ -11,7 +11,7 @@ import { getWorkoutById } from "../services/workoutService";
 
 import { getWorkoutDaySummary, getWorkoutDayStatus } from "../services/workoutDayService";
 
-import { Container, Typography, Stack, Button, Box } from "@mui/material";
+import { Container, Typography, Stack, Button, Box, Skeleton } from "@mui/material";
 
 import { keyframes } from "@mui/system";
 
@@ -25,6 +25,8 @@ export default function FinalResumeScreen() {
   const { userId, workoutDayId } = useParams();
   const navigate = useNavigate();
   const { darkMode } = useDarkMode();
+
+  const [loading, setLoading] = useState(true);
 
   const [user, setUser] = useState(null);
   const [totalVolume, setTotalVolume] = useState(0);
@@ -49,6 +51,8 @@ export default function FinalResumeScreen() {
       setTotalExercises(summary.totalExercises ?? 0);
     } catch (error) {
       console.error("Error al cargar el resumen del día:", error);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -130,6 +134,272 @@ export default function FinalResumeScreen() {
     logoutUser(userId);
     navigate("/home");
   };
+
+  if (loading) {
+    return (
+      <Box
+        sx={{
+          position: "relative",
+          minHeight: "100vh",
+          backgroundColor: darkMode ? "#0f172a" : "#f5f5f5",
+          overflow: "hidden",
+        }}
+      >
+        {/* IMAGEN DE FONDO */}
+        <Box
+          sx={{
+            position: "absolute",
+            inset: 0,
+            backgroundImage: `url(${backgroundImg})`,
+            backgroundSize: "contain",
+            backgroundPosition: "center",
+            backgroundRepeat: "no-repeat",
+            backgroundAttachment: "fixed",
+            zIndex: 0,
+          }}
+        />
+
+        {/* SOMBREADO OSCURO */}
+        <Box
+          sx={{
+            position: "absolute",
+            inset: 0,
+            backgroundColor: darkMode ? "rgba(15, 23, 42, 0.78)" : "rgba(44, 44, 44, 0.4)",
+            backdropFilter: "blur(6px)",
+            zIndex: 1,
+          }}
+        />
+
+        {/* TRIÁNGULO ROJO */}
+        <Box
+          sx={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            width: "100%",
+            height: "50vh",
+            background: "linear-gradient(135deg, #e02020 0%, #f13838 25%, #f55182 80%)",
+            clipPath: "polygon(0 0, 100% 0, 100% 40%, 50% 50%, 0 40%)",
+            zIndex: 2,
+          }}
+        />
+
+        {/* CONTENIDO */}
+        <Container
+          maxWidth="md"
+          sx={{
+            position: "relative",
+            zIndex: 3,
+            mt: 6,
+          }}
+        >
+          <Stack spacing={5} textAlign="center" alignItems="center" sx={{ pb: 15 }}>
+            {/* MENSAJE */}
+            <Box sx={{ width: "100%", textAlign: "center" }}>
+              <Skeleton
+                variant="text"
+                width="75%"
+                height={55}
+                sx={{
+                  bgcolor: "rgba(255,255,255,0.25)",
+                  mx: "auto",
+                }}
+              />
+
+              <Skeleton
+                variant="text"
+                width="45%"
+                height={50}
+                sx={{
+                  bgcolor: "rgba(255,255,255,0.2)",
+                  mx: "auto",
+                }}
+              />
+
+              <Box
+                sx={{
+                  height: "1px",
+                  width: "90%",
+                  mx: "auto",
+                  backgroundColor: "rgba(255,255,255,0.35)",
+                  mt: 2,
+                }}
+              />
+            </Box>
+
+            {/* VOLUMEN TOTAL */}
+            <Box
+              sx={{
+                width: "100%",
+                maxWidth: 520,
+                height: 138,
+                p: 3,
+                borderRadius: 3,
+                backgroundColor: "rgba(255,255,255,0.92)",
+                boxShadow: "0 5px 15px rgba(0,0,0,0.2)",
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "center",
+                alignItems: "center",
+              }}
+            >
+              <Skeleton variant="text" width="65%" height={32} sx={{ bgcolor: "rgba(0,0,0,0.12)" }} />
+
+              <Skeleton variant="text" width="45%" height={65} sx={{ bgcolor: "rgba(0,0,0,0.16)" }} />
+            </Box>
+
+            {/* ESTADÍSTICAS */}
+            <Stack direction="row" spacing={2} width="100%" maxWidth={520}>
+              {[1, 2].map((item) => (
+                <Box
+                  key={item}
+                  sx={{
+                    flex: 1,
+                    height: 114,
+                    p: 2,
+                    borderRadius: 3,
+                    backgroundColor: "rgba(255,255,255,0.92)",
+                    boxShadow: "0 5px 15px rgba(0,0,0,0.2)",
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "center",
+                    alignItems: "center",
+                  }}
+                >
+                  <Skeleton variant="text" width="85%" height={30} sx={{ bgcolor: "rgba(0,0,0,0.12)" }} />
+
+                  <Skeleton variant="text" width="60%" height={55} sx={{ bgcolor: "rgba(0,0,0,0.16)" }} />
+                </Box>
+              ))}
+            </Stack>
+
+            {/* TÍTULO VOLUMEN POR MÚSCULO */}
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                width: "100%",
+                my: 2,
+              }}
+            >
+              <Box
+                sx={{
+                  flex: 1,
+                  height: "1px",
+                  backgroundColor: "rgba(255,255,255,0.6)",
+                }}
+              />
+
+              <Skeleton
+                variant="text"
+                width="55%"
+                height={40}
+                sx={{
+                  mx: 2,
+                  bgcolor: "rgba(255,255,255,0.2)",
+                }}
+              />
+
+              <Box
+                sx={{
+                  flex: 1,
+                  height: "1px",
+                  backgroundColor: "rgba(255,255,255,0.6)",
+                }}
+              />
+            </Box>
+
+            {/* TARJETAS DE MÚSCULOS */}
+            <Box
+              sx={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: 2,
+                justifyContent: "center",
+                width: "100%",
+              }}
+            >
+              {[1, 2].map((item) => (
+                <Box
+                  key={item}
+                  sx={{
+                    width: {
+                      xs: "calc(50% - 8px)",
+                      md: "calc(50% - 8px)",
+                    },
+                    minWidth: { xs: 140, md: 260 },
+                    height: 168,
+                    p: 2,
+                    borderRadius: 3,
+                    backgroundColor: "rgba(255,255,255,0.75)",
+                    border: "2px solid rgba(255,255,255,0.6)",
+                    boxShadow: "0 5px 15px rgba(0,0,0,0.2)",
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                  }}
+                >
+                  {/* Nombre del músculo */}
+                  <Skeleton variant="text" width="80%" height={30} sx={{ bgcolor: "rgba(0,0,0,0.14)" }} />
+
+                  {/* Imagen del músculo */}
+                  <Skeleton
+                    variant="rounded"
+                    width={75}
+                    height={65}
+                    sx={{
+                      bgcolor: "rgba(0,0,0,0.12)",
+                      borderRadius: 2,
+                    }}
+                  />
+
+                  {/* Volumen */}
+                  <Skeleton variant="text" width="55%" height={30} sx={{ bgcolor: "rgba(0,0,0,0.16)" }} />
+                </Box>
+              ))}
+            </Box>
+          </Stack>
+        </Container>
+
+        {/* BOTONES INFERIORES */}
+        <Box
+          sx={{
+            position: "fixed",
+            bottom: 20,
+            left: 0,
+            right: 0,
+            width: "100%",
+            display: "flex",
+            justifyContent: "center",
+            zIndex: 10,
+            pb: 2,
+            gap: 4,
+          }}
+        >
+          <Skeleton
+            variant="rounded"
+            width={105}
+            height={48}
+            sx={{
+              bgcolor: "rgba(255,255,255,0.3)",
+              borderRadius: 5,
+            }}
+          />
+
+          <Skeleton
+            variant="rounded"
+            width={130}
+            height={48}
+            sx={{
+              bgcolor: "rgba(255,255,255,0.3)",
+              borderRadius: 5,
+            }}
+          />
+        </Box>
+      </Box>
+    );
+  }
 
   if (!user) return null;
 

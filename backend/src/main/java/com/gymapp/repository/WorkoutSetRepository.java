@@ -39,7 +39,9 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
                 SELECT
                     e.muscle,
                     DATE_TRUNC('week', ws.performed_at) AS week_start,
-                    SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)) AS weekly_volume
+                    SUM((COALESCE(ws.weight, 0) * COALESCE(ws.multiplier, 1)
+                            + COALESCE(ws.body_weight_contribution, 0)
+                        ) * COALESCE(ws.reps, 0)) AS weekly_volume
                 FROM workout_set ws
                 JOIN workout_exercise we ON ws.workout_exercise_id = we.id
                 JOIN user_exercise ue ON we.user_exercise_id = ue.id
@@ -63,7 +65,9 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
                 SELECT
                     e.muscle,
                     DATE_TRUNC('week', ws.performed_at) AS week_start,
-                    SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)) AS weekly_volume
+                    SUM((COALESCE(ws.weight, 0) * COALESCE(ws.multiplier, 1)
+                            + COALESCE(ws.body_weight_contribution, 0)
+                        ) * COALESCE(ws.reps, 0)) AS weekly_volume
                 FROM workout_set ws
                 JOIN workout_exercise we ON ws.workout_exercise_id = we.id
                 JOIN user_exercise ue ON we.user_exercise_id = ue.id
@@ -161,7 +165,9 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
     @Query(value = """
             SELECT
                 e.muscle,
-                SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)) AS total_volume
+                SUM((COALESCE(ws.weight, 0) * COALESCE(ws.multiplier, 1)
+                            + COALESCE(ws.body_weight_contribution, 0)
+                        ) * COALESCE(ws.reps, 0)) AS total_volume
             FROM workout_set ws
             JOIN workout_exercise we ON ws.workout_exercise_id = we.id
             JOIN user_exercise ue ON we.user_exercise_id = ue.id
@@ -220,7 +226,9 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
     // Obtener el volumen total de un workoutDay
     @Query(value = """
                 SELECT
-                    COALESCE(SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)), 0)
+                    COALESCE(SUM((COALESCE(ws.weight, 0) * COALESCE(ws.multiplier, 1)
+                            + COALESCE(ws.body_weight_contribution, 0)
+                        ) * COALESCE(ws.reps, 0)), 0)
                 FROM workout_set ws
                 JOIN workout_exercise we ON ws.workout_exercise_id = we.id
                 WHERE we.workout_day_id = :dayId
@@ -242,7 +250,9 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
 
     // Obtener el volumen total de todos los set excepto el del dia de hoy
     @Query("""
-                SELECT COALESCE(SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)), 0)
+                SELECT COALESCE(SUM((COALESCE(ws.weight, 0) * COALESCE(ws.multiplier, 1)
+                            + COALESCE(ws.bodyWeightContribution, 0)
+                        ) * COALESCE(ws.reps, 0)), 0)
                 FROM WorkoutSet ws
                 JOIN ws.workoutExercise we
                 JOIN we.workoutDay wd
@@ -253,7 +263,9 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
 
     // Obtener todos los sets de un musculo excepto el del dia de hoy
     @Query("""
-                SELECT COALESCE(SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)), 0)
+                SELECT COALESCE(SUM((COALESCE(ws.weight, 0) * COALESCE(ws.multiplier, 1)
+                            + COALESCE(ws.bodyWeightContribution, 0)
+                        ) * COALESCE(ws.reps, 0)), 0)
                 FROM WorkoutSet ws
                 JOIN ws.workoutExercise we
                 JOIN we.workoutDay wd
@@ -265,7 +277,9 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
 
     // Obtener todos los sets de los ejercicios excepto el del dia de hoy
     @Query("""
-                SELECT COALESCE(SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)), 0)
+                SELECT COALESCE(SUM((COALESCE(ws.weight, 0) * COALESCE(ws.multiplier, 1)
+                            + COALESCE(ws.bodyWeightContribution, 0)
+                        ) * COALESCE(ws.reps, 0)), 0)
                 FROM WorkoutSet ws
                 JOIN ws.workoutExercise we
                 JOIN we.workoutDay wd
@@ -277,7 +291,9 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
 
     // Obtiene todos los sets de un usuario
     @Query("""
-                SELECT COALESCE(SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)), 0)
+                SELECT COALESCE(SUM((COALESCE(ws.weight, 0) * COALESCE(ws.multiplier, 1)
+                            + COALESCE(ws.bodyWeightContribution, 0)
+                        ) * COALESCE(ws.reps, 0)), 0)
                 FROM WorkoutSet ws
                 WHERE ws.user.id = :userId
             """)
@@ -286,7 +302,9 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
     // Obtiene todos los sets de un usuario agrupado por musculo
     @Query("""
                 SELECT we.userExercise.exercise.muscle,
-                       COALESCE(SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)), 0)
+                       COALESCE(SUM((COALESCE(ws.weight, 0) * COALESCE(ws.multiplier, 1)
+                            + COALESCE(ws.bodyWeightContribution, 0)
+                        ) * COALESCE(ws.reps, 0)), 0)
                 FROM WorkoutSet ws
                 JOIN ws.workoutExercise we
                 WHERE ws.user.id = :userId
@@ -297,7 +315,9 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
     // Obtiene todos los sets de un usuario agrupado por ejercicio
     @Query("""
                 SELECT we.userExercise.exercise.id,
-                       COALESCE(SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)), 0)
+                       COALESCE(SUM((COALESCE(ws.weight, 0) * COALESCE(ws.multiplier, 1)
+                            + COALESCE(ws.bodyWeightContribution, 0)
+                        ) * COALESCE(ws.reps, 0)), 0)
                 FROM WorkoutSet ws
                 JOIN ws.workoutExercise we
                 WHERE ws.user.id = :userId
@@ -307,7 +327,9 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
 
     // Obtener el volumen total agrupado por usuario
     @Query("""
-                SELECT ws.user.id, COALESCE(SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)), 0)
+                SELECT ws.user.id, COALESCE(SUM((COALESCE(ws.weight, 0) * COALESCE(ws.multiplier, 1)
+                            + COALESCE(ws.bodyWeightContribution, 0)
+                        ) * COALESCE(ws.reps, 0)), 0)
                 FROM WorkoutSet ws
                 GROUP BY ws.user.id
             """)
@@ -316,7 +338,9 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
     // Obtener el volumen total de un musculo agrupado por usuario
     @Query("""
                 SELECT ws.user.id,
-                       COALESCE(SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)), 0)
+                       COALESCE(SUM((COALESCE(ws.weight, 0) * COALESCE(ws.multiplier, 1)
+                            + COALESCE(ws.bodyWeightContribution, 0)
+                        ) * COALESCE(ws.reps, 0)), 0)
                 FROM WorkoutSet ws
                 JOIN ws.workoutExercise we
                 WHERE we.userExercise.exercise.muscle = :muscle
@@ -327,7 +351,9 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
     // Obtener el volumen total de la lista de ejercicios agrupado por usuario
     @Query("""
                 SELECT ws.user.id,
-                       COALESCE(SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)), 0)
+                       COALESCE(SUM((COALESCE(ws.weight, 0) * COALESCE(ws.multiplier, 1)
+                            + COALESCE(ws.bodyWeightContribution, 0)
+                        ) * COALESCE(ws.reps, 0)), 0)
                 FROM WorkoutSet ws
                 JOIN ws.workoutExercise we
                 WHERE we.userExercise.exercise.id IN :exerciseIds
@@ -342,7 +368,9 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
     // Obtener el volumen total de un usuario en un rango de fechas
     @Query(value = """
             SELECT COALESCE(
-                SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)),
+                SUM((COALESCE(ws.weight, 0) * COALESCE(ws.multiplier, 1)
+                            + COALESCE(ws.body_weight_contribution, 0)
+                        ) * COALESCE(ws.reps, 0)),
                 0
             )
             FROM workout_set ws
@@ -364,7 +392,9 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
     // Obtener el volumen de un musculo de un usuario en un rango de fechas
     @Query(value = """
             SELECT COALESCE(
-                SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)),
+                SUM((COALESCE(ws.weight, 0) * COALESCE(ws.multiplier, 1)
+                            + COALESCE(ws.body_weight_contribution, 0)
+                        ) * COALESCE(ws.reps, 0)),
                 0
             )
             FROM workout_set ws
@@ -395,7 +425,9 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
     // fechas
     @Query(value = """
             SELECT COALESCE(
-                SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)),
+                SUM((COALESCE(ws.weight, 0) * COALESCE(ws.multiplier, 1)
+                            + COALESCE(ws.body_weight_contribution, 0)
+                        ) * COALESCE(ws.reps, 0)),
                 0
             )
             FROM workout_set ws
@@ -425,7 +457,9 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
             SELECT
                 ws.user_id,
                 COALESCE(
-                    SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)),
+                    SUM((COALESCE(ws.weight, 0) * COALESCE(ws.multiplier, 1)
+                            + COALESCE(ws.body_weight_contribution, 0)
+                        ) * COALESCE(ws.reps, 0)),
                     0
                 ) AS total_volume
             FROM workout_set ws
@@ -448,7 +482,9 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
             SELECT
                 ws.user_id,
                 COALESCE(
-                    SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)),
+                    SUM((COALESCE(ws.weight, 0) * COALESCE(ws.multiplier, 1)
+                            + COALESCE(ws.body_weight_contribution, 0)
+                        ) * COALESCE(ws.reps, 0)),
                     0
                 ) AS total_volume
             FROM workout_set ws
@@ -480,7 +516,9 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
             SELECT
                 ws.user_id,
                 COALESCE(
-                    SUM(ws.weight * ws.reps * COALESCE(ws.multiplier, 1)),
+                    SUM((COALESCE(ws.weight, 0) * COALESCE(ws.multiplier, 1)
+                            + COALESCE(ws.body_weight_contribution, 0)
+                        ) * COALESCE(ws.reps, 0)),
                     0
                 ) AS total_volume
             FROM workout_set ws

@@ -1,11 +1,9 @@
 package com.gymapp.service;
 
+import com.gymapp.dto.request.ExerciseRequest;
 import com.gymapp.dto.response.ExerciseResponse;
 import com.gymapp.exception.ResourceNotFoundException;
 import com.gymapp.model.Exercise;
-import com.gymapp.model.ExerciseType;
-import com.gymapp.model.ExerciseMode;
-import com.gymapp.model.MuscleType;
 import com.gymapp.repository.ExerciseRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
@@ -45,37 +43,49 @@ public class ExerciseServiceImpl implements ExerciseService {
     }
 
     @Override
-    public ExerciseResponse createExercise(String name, String description, ExerciseType type, ExerciseMode mode,
-            MuscleType muscle,
-            MultipartFile image, MultipartFile video, MultipartFile icon) throws IOException {
+    public ExerciseResponse createExercise(
+            ExerciseRequest request,
+            MultipartFile image,
+            MultipartFile video,
+            MultipartFile icon) throws IOException {
+
         Exercise exercise = new Exercise();
-        exercise.setName(name);
-        exercise.setDescription(description);
-        exercise.setType(type);
-        exercise.setMode(mode);
-        exercise.setMuscle(muscle);
-        saveFiles(exercise, name, image, video, icon);
+        exercise.setName(request.name());
+        exercise.setDescription(request.description());
+        exercise.setType(request.type());
+        exercise.setMode(request.mode());
+        exercise.setMuscle(request.muscle());
+        exercise.setBodyWeightFactor(request.bodyWeightFactor());
+
+        saveFiles(exercise, request.name(), image, video, icon);
+
         return toResponse(exerciseRepository.save(exercise));
     }
 
     @Override
-    public ExerciseResponse updateExercise(Long id, String name, String description, ExerciseType type,
-            ExerciseMode mode,
-            MuscleType muscle,
-            MultipartFile image, MultipartFile video, MultipartFile icon,
-            Boolean deleteImage, Boolean deleteVideo, Boolean deleteIcon) throws IOException {
+    public ExerciseResponse updateExercise(
+            Long id,
+            ExerciseRequest request,
+            MultipartFile image,
+            MultipartFile video,
+            MultipartFile icon,
+            Boolean deleteImage,
+            Boolean deleteVideo,
+            Boolean deleteIcon) throws IOException {
 
         Exercise exercise = exerciseRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Ejercicio no encontrado"));
 
         String oldName = exercise.getName();
+        String name = request.name();
         String newSafeName = name.toLowerCase().replace(" ", "_");
 
         exercise.setName(name);
-        exercise.setDescription(description);
-        exercise.setType(type);
-        exercise.setMode(mode);
-        exercise.setMuscle(muscle);
+        exercise.setDescription(request.description());
+        exercise.setType(request.type());
+        exercise.setMode(request.mode());
+        exercise.setMuscle(request.muscle());
+        exercise.setBodyWeightFactor(request.bodyWeightFactor());
 
         Files.createDirectories(imagePath);
         Files.createDirectories(videoPath);
@@ -128,6 +138,7 @@ public class ExerciseServiceImpl implements ExerciseService {
 
         if (!oldName.equals(name)) {
             String oldSafeName = oldName.toLowerCase().replace(" ", "_");
+
             if (exercise.getImage() != null) {
                 String ext = getExtension(exercise.getImage());
                 Path oldFile = imagePath.resolve(oldSafeName + "." + ext);
@@ -136,6 +147,7 @@ public class ExerciseServiceImpl implements ExerciseService {
                     Files.move(oldFile, newFile, StandardCopyOption.REPLACE_EXISTING);
                 exercise.setImage(newSafeName + "." + ext);
             }
+
             if (exercise.getVideo() != null) {
                 String ext = getExtension(exercise.getVideo());
                 Path oldFile = videoPath.resolve(oldSafeName + "." + ext);
@@ -144,6 +156,7 @@ public class ExerciseServiceImpl implements ExerciseService {
                     Files.move(oldFile, newFile, StandardCopyOption.REPLACE_EXISTING);
                 exercise.setVideo(newSafeName + "." + ext);
             }
+
             if (exercise.getIcon() != null) {
                 String ext = getExtension(exercise.getIcon());
                 Path oldFile = iconPath.resolve(oldSafeName + "." + ext);
@@ -261,7 +274,7 @@ public class ExerciseServiceImpl implements ExerciseService {
 
     private ExerciseResponse toResponse(Exercise e) {
         return new ExerciseResponse(e.getId(), e.getName(), e.getDescription(), e.getType(), e.getMode(), e.getMuscle(),
-                e.getExerciseOrder(),
+                e.getExerciseOrder(), e.getBodyWeightFactor(),
                 e.getImage(), e.getVideo(), e.getIcon());
     }
 }

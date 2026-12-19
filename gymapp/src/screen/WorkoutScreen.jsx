@@ -7,7 +7,7 @@ import backgroundImg from "../assets/gymproIcon.png";
 
 import { sortMuscles } from "../config/muscleConfig";
 
-import { getUserById, getCurrentWorkout, logoutUser, configRegisterSets } from "../services/userService";
+import { getUserById, getCurrentWorkout, logoutUser, updateUserSettings } from "../services/userService";
 import { getWorkoutById } from "../services/workoutService";
 import {
   startWorkoutDay,
@@ -17,7 +17,17 @@ import {
 } from "../services/workoutDayService";
 import { getRandomPhrase } from "../services/phraseService";
 
-import { Container, Typography, Stack, Box, Button, CircularProgress, Checkbox } from "@mui/material";
+import {
+  Container,
+  Typography,
+  Stack,
+  Box,
+  Button,
+  CircularProgress,
+  Checkbox,
+  TextField,
+  Skeleton,
+} from "@mui/material";
 
 import SettingsIcon from "@mui/icons-material/Settings";
 
@@ -34,6 +44,9 @@ export default function WorkoutScreen() {
   useRequireAuth();
   const { userId } = useParams();
   const navigate = useNavigate();
+
+  const [loadingMain, setLoadingMain] = useState(true);
+  const [loadingDays, setLoadingDays] = useState(true);
 
   const { darkMode } = useDarkMode();
   const [user, setUser] = useState(null);
@@ -53,6 +66,7 @@ export default function WorkoutScreen() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [registerSets, setRegisterSets] = useState(false);
   const [showRegisterSetsWarning, setShowRegisterSetsWarning] = useState(false);
+  const [weight, setWeight] = useState("");
 
   const [registerSetsWarningOpen, setRegisterSetsWarningOpen] = useState(false);
   const [warningTooltipPosition, setWarningTooltipPosition] = useState({
@@ -96,20 +110,34 @@ export default function WorkoutScreen() {
   }, [navigate]);
 
   const loadData = async () => {
-    const u = await getUserById(userId);
-    setUser(u);
-    setRegisterSets(u.registerSets || false);
-
-    let current = null;
-
     try {
-      current = await getCurrentWorkout(userId);
-      setHasWorkout(!!current);
-    } catch {
-      setHasWorkout(false);
-    }
+      // PRIMERA ETAPA: datos principales
+      const u = await getUserById(userId);
 
-    if (current) {
+      setUser(u);
+      setRegisterSets(u.registerSets ?? false);
+      setWeight(u.weight != null ? String(u.weight) : "");
+
+      setLoadingMain(false);
+
+      // SEGUNDA ETAPA: planilla y días
+      setLoadingDays(true);
+
+      let current = null;
+
+      try {
+        current = await getCurrentWorkout(userId);
+        setHasWorkout(!!current);
+      } catch {
+        setHasWorkout(false);
+      }
+
+      if (!current) {
+        setWorkout(null);
+        setDayStatus({});
+        return;
+      }
+
       const w = await getWorkoutById(current.id);
 
       const statuses = {};
@@ -121,6 +149,11 @@ export default function WorkoutScreen() {
 
       setDayStatus(statuses);
       setWorkout(w);
+    } catch (error) {
+      console.error("Error al cargar la pantalla:", error);
+    } finally {
+      setLoadingMain(false);
+      setLoadingDays(false);
     }
   };
 
@@ -321,17 +354,32 @@ export default function WorkoutScreen() {
   };
 
   const openSettings = () => {
-    setRegisterSets(user.registerSets || false);
+    setRegisterSets(user.registerSets ?? false);
+    setWeight(user.weight != null ? String(user.weight) : "");
     setShowRegisterSetsWarning(false);
     setSettingsOpen(true);
   };
 
   const handleSaveSettings = async () => {
-    if (user.registerSets !== registerSets) {
-      await registerSet(registerSets);
+    const parsedWeight = weight.trim() === "" ? null : Number(weight);
+
+    if (parsedWeight !== null && (!Number.isFinite(parsedWeight) || parsedWeight <= 0)) {
+      alert("Ingresá un peso válido");
+      return;
     }
 
-    setSettingsOpen(false);
+    try {
+      const updatedUser = await updateUserSettings(userId, {
+        registerSets,
+        weight: parsedWeight,
+      });
+
+      setUser(updatedUser);
+      setSettingsOpen(false);
+    } catch (error) {
+      console.error("Error al actualizar la configuración:", error);
+      alert("Error al guardar la configuración");
+    }
   };
 
   const handleRegisterSetChange = (event) => {
@@ -346,15 +394,6 @@ export default function WorkoutScreen() {
     }
   };
 
-  const registerSet = async (value) => {
-    try {
-      const updatedUser = await configRegisterSets(userId, value);
-      setUser(updatedUser);
-    } catch (error) {
-      console.error("Error al configurar el registro de series:", error);
-    }
-  };
-
   const handleRegisterSetsWarningClick = (event) => {
     const { clientX, clientY } = event;
 
@@ -366,18 +405,198 @@ export default function WorkoutScreen() {
     setRegisterSetsWarningOpen((prev) => !prev);
   };
 
-  if (!user) {
+  if (loadingMain) {
     return (
       <Box
         sx={{
+          position: "relative",
           minHeight: "100vh",
-          backgroundColor: "#2c2c2c",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
+          overflow: "hidden",
         }}
       >
-        <Typography color="white">Cargando...</Typography>
+        {/* BACKGROUND */}
+        <Box
+          sx={{
+            position: "absolute",
+            inset: 0,
+            backgroundImage: `url(${backgroundImg})`,
+            backgroundSize: "contain",
+            backgroundPosition: "center",
+            backgroundRepeat: "no-repeat",
+            backgroundAttachment: "fixed",
+            zIndex: 0,
+          }}
+        />
+
+        {/* OVERLAY */}
+        <Box
+          sx={{
+            position: "absolute",
+            inset: 0,
+            backgroundColor: darkMode ? "rgba(15, 23, 42, 0.78)" : "rgba(44, 44, 44, 0.4)",
+            backdropFilter: "blur(6px)",
+            zIndex: 1,
+          }}
+        />
+
+        {/* SKELETON */}
+        <Box
+          sx={{
+            position: "relative",
+            zIndex: 2,
+            mt: 6,
+          }}
+        >
+          <Container maxWidth="sm">
+            <Stack spacing={4} sx={{ mb: 5 }}>
+              {/* TOP BAR */}
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  px: 2,
+                  py: 1.2,
+                  mb: 3,
+                  borderRadius: 3,
+                  backdropFilter: "blur(10px)",
+                  background: darkMode ? "rgba(15,23,42,0.65)" : "rgba(255,255,255,0.15)",
+                  border: darkMode ? "1px solid rgba(148,163,184,0.24)" : "1px solid rgba(255,255,255,0.25)",
+                  boxShadow: darkMode ? "0 4px 12px rgba(2,6,23,0.45)" : "0 4px 12px rgba(0,0,0,0.2)",
+                  width: {
+                    xs: "90%",
+                    md: "100%",
+                  },
+                  maxWidth: "800px",
+                  mx: "auto",
+                }}
+              >
+                {/* Flecha atrás */}
+                <Skeleton
+                  variant="circular"
+                  width={42}
+                  height={42}
+                  sx={{ bgcolor: "rgba(255,255,255,0.2)", ml: { xs: 4, md: 8 } }}
+                />
+
+                {/* Ajustes */}
+                <Skeleton variant="circular" width={48} height={48} sx={{ bgcolor: "rgba(255,255,255,0.2)" }} />
+              </Box>
+
+              {/* HOLA + NOMBRE */}
+              <Box sx={{ textAlign: "center", mt: 3 }}>
+                <Skeleton
+                  variant="text"
+                  width="65%"
+                  height={65}
+                  sx={{
+                    bgcolor: "rgba(255,255,255,0.2)",
+                    mx: "auto",
+                  }}
+                />
+              </Box>
+
+              {/* FECHA */}
+              <Box sx={{ textAlign: "center" }}>
+                <Skeleton
+                  variant="text"
+                  width="40%"
+                  height={30}
+                  sx={{
+                    bgcolor: "rgba(255,255,255,0.15)",
+                    mx: "auto",
+                  }}
+                />
+              </Box>
+
+              {/* FRASE */}
+              <Box sx={{ textAlign: "center" }}>
+                <Skeleton
+                  variant="text"
+                  width="85%"
+                  height={45}
+                  sx={{
+                    bgcolor: "rgba(255,255,255,0.15)",
+                    mx: "auto",
+                  }}
+                />
+              </Box>
+
+              {/* CÍRCULO DE PROGRESO */}
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: "center",
+                  alignItems: "center",
+                  mt: 2,
+                  mb: 1,
+                }}
+              >
+                <Skeleton
+                  variant="circular"
+                  width={180}
+                  height={180}
+                  sx={{
+                    bgcolor: "rgba(255,255,255,0.18)",
+                  }}
+                />
+              </Box>
+
+              {/* DÍAS DE ENTRENAMIENTO */}
+              {[1, 2].map((day) => (
+                <Box
+                  key={day}
+                  sx={{
+                    p: 2.5,
+                    borderRadius: 3,
+                    background: darkMode ? "rgba(15,23,42,0.65)" : "rgba(255,255,255,0.12)",
+                    border: "1px solid rgba(255,255,255,0.18)",
+                    boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+                  }}
+                >
+                  {/* Nombre del día */}
+                  <Skeleton variant="text" width="55%" height={35} sx={{ bgcolor: "rgba(255,255,255,0.2)" }} />
+
+                  {/* Músculos */}
+                  <Stack direction="row" spacing={1} mt={1} justifyContent="center">
+                    <Skeleton
+                      variant="rounded"
+                      width={75}
+                      height={28}
+                      sx={{ bgcolor: "rgba(255,255,255,0.18)", borderRadius: 5 }}
+                    />
+                    <Skeleton
+                      variant="rounded"
+                      width={90}
+                      height={28}
+                      sx={{ bgcolor: "rgba(255,255,255,0.18)", borderRadius: 5 }}
+                    />
+                    <Skeleton
+                      variant="rounded"
+                      width={65}
+                      height={28}
+                      sx={{ bgcolor: "rgba(255,255,255,0.18)", borderRadius: 5 }}
+                    />
+                  </Stack>
+                </Box>
+              ))}
+
+              {/* BOTONES */}
+              {["Estadísticas", "Logros", "Cerrar sesión"].map((item) => (
+                <Skeleton
+                  key={item}
+                  variant="rounded"
+                  width="100%"
+                  height={55}
+                  sx={{
+                    bgcolor: "rgba(255,255,255,0.2)",
+                    borderRadius: 3,
+                  }}
+                />
+              ))}
+            </Stack>
+          </Container>
+        </Box>
       </Box>
     );
   }
@@ -489,26 +708,39 @@ export default function WorkoutScreen() {
           }}
         >
           <Stack spacing={4} sx={{ mb: 5 }}>
-            {workout && (
-              <Box
-                sx={{
-                  textAlign: "center",
-                  mt: 1,
-                }}
-              >
+            {/* FECHA */}
+            <Box
+              sx={{
+                textAlign: "center",
+                mt: 1,
+                minHeight: 36,
+                display: "flex",
+                justifyContent: "center",
+                alignItems: "center",
+              }}
+            >
+              {loadingDays ? (
+                <Skeleton
+                  variant="text"
+                  width="40%"
+                  height={30}
+                  sx={{
+                    bgcolor: "rgba(255,255,255,0.15)",
+                  }}
+                />
+              ) : workout ? (
                 <Typography
                   sx={{
                     fontSize: "1.5rem",
                     fontWeight: 600,
                     color: "#fff",
                     textShadow: "0 4px 15px rgba(0,0,0,0.6)",
-                    mt: 0.5,
                   }}
                 >
                   {formatDate(workout.startDate)} - {formatDate(workout.endDate)}
                 </Typography>
-              </Box>
-            )}
+              ) : null}
+            </Box>
 
             <Box sx={{ position: "relative", display: "inline-block" }}>
               {/* BASE (SIEMPRE visible) */}
@@ -563,104 +795,115 @@ export default function WorkoutScreen() {
                 mb: 1,
               }}
             >
-              <Box sx={{ position: "relative", display: "inline-flex", bodrderRadius: "50%", overflow: "hidden" }}>
-                <Box
+              {loadingDays ? (
+                <Skeleton
+                  variant="circular"
+                  width={180}
+                  height={180}
                   sx={{
-                    position: "absolute",
-                    top: "50%",
-                    left: "50%",
-                    transform: "translate(-50%, -50%)",
-                    width: 180,
-                    height: 180,
-                    borderRadius: "50%",
-                    background: "radial-gradient(circle, rgba(0, 0, 0, 0.7) 0%, transparent 70%)",
-                    zIndex: 0,
+                    bgcolor: "rgba(255,255,255,0.18)",
                   }}
                 />
-
-                <Box sx={{ position: "relative", zIndex: 1, borderRadius: "50%", overflow: "hidden" }}>
-                  {/* SVG GRADIENT */}
-                  <svg width={0} height={0}>
-                    <defs>
-                      <linearGradient id="gradientProgress" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#ff4343" /> {/* amarillo claro */}
-                        <stop offset="50%" stopColor="#ff1f1f" /> {/* amarillo */}
-                        <stop offset="100%" stopColor="#ff0000" /> {/* dorado */}
-                      </linearGradient>
-                    </defs>
-                  </svg>
-
-                  {/* Fondo */}
-                  <CircularProgress
-                    variant="determinate"
-                    value={100}
-                    size={180}
-                    thickness={4}
-                    sx={{
-                      color: "rgba(255,255,255,0.15)",
-                    }}
-                  />
-
-                  {/* Progreso con gradiente */}
-                  <CircularProgress
-                    variant="determinate"
-                    value={animatedProgress}
-                    size={180}
-                    thickness={4}
-                    sx={{
-                      position: "absolute",
-                      left: 0,
-                      color: "url(#gradientProgress)",
-                      transform: isComplete ? "scale(1.05)" : "scale(1)",
-                      transition: "transform 0.4s ease",
-
-                      "& .MuiCircularProgress-circle": {
-                        stroke: "url(#gradientProgress)",
-                        strokeLinecap: "round",
-                        filter: "drop-shadow(0 0 8px rgba(255, 59, 59, 0.6))",
-                      },
-                    }}
-                  />
-
-                  {/* Texto centro */}
+              ) : (
+                <Box sx={{ position: "relative", display: "inline-flex", bodrderRadius: "50%", overflow: "hidden" }}>
                   <Box
                     sx={{
-                      top: 0,
-                      left: 0,
-                      bottom: 0,
-                      right: 0,
                       position: "absolute",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flexDirection: "column",
+                      top: "50%",
+                      left: "50%",
+                      transform: "translate(-50%, -50%)",
+                      width: 180,
+                      height: 180,
+                      borderRadius: "50%",
+                      background: "radial-gradient(circle, rgba(0, 0, 0, 0.7) 0%, transparent 70%)",
+                      zIndex: 0,
                     }}
-                  >
-                    <Typography
-                      sx={{
-                        fontWeight: 900,
-                        fontSize: "1.6rem",
-                        color: "#fff",
-                        textShadow: "0 2px 8px rgba(0,0,0,0.9)",
-                      }}
-                    >
-                      {completedDays}/{totalDays}
-                    </Typography>
+                  />
 
-                    <Typography
+                  <Box sx={{ position: "relative", zIndex: 1, borderRadius: "50%", overflow: "hidden" }}>
+                    {/* SVG GRADIENT */}
+                    <svg width={0} height={0}>
+                      <defs>
+                        <linearGradient id="gradientProgress" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stopColor="#ff4343" /> {/* amarillo claro */}
+                          <stop offset="50%" stopColor="#ff1f1f" /> {/* amarillo */}
+                          <stop offset="100%" stopColor="#ff0000" /> {/* dorado */}
+                        </linearGradient>
+                      </defs>
+                    </svg>
+
+                    {/* Fondo */}
+                    <CircularProgress
+                      variant="determinate"
+                      value={100}
+                      size={180}
+                      thickness={4}
                       sx={{
-                        fontSize: "1.2rem",
-                        color: "rgba(255,255,255,0.8)",
-                        textShadow: "0 2px 8px rgba(0,0,0,0.9)",
-                        textAlign: "center",
-                        lineHeight: 1.1,
+                        color: "rgba(255,255,255,0.15)",
+                      }}
+                    />
+
+                    {/* Progreso con gradiente */}
+                    <CircularProgress
+                      variant="determinate"
+                      value={animatedProgress}
+                      size={180}
+                      thickness={4}
+                      sx={{
+                        position: "absolute",
+                        left: 0,
+                        color: "url(#gradientProgress)",
+                        transform: isComplete ? "scale(1.05)" : "scale(1)",
+                        transition: "transform 0.4s ease",
+
+                        "& .MuiCircularProgress-circle": {
+                          stroke: "url(#gradientProgress)",
+                          strokeLinecap: "round",
+                          filter: "drop-shadow(0 0 8px rgba(255, 59, 59, 0.6))",
+                        },
+                      }}
+                    />
+
+                    {/* Texto centro */}
+                    <Box
+                      sx={{
+                        top: 0,
+                        left: 0,
+                        bottom: 0,
+                        right: 0,
+                        position: "absolute",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        flexDirection: "column",
                       }}
                     >
-                      días <br /> completados
-                    </Typography>
+                      <Typography
+                        sx={{
+                          fontWeight: 900,
+                          fontSize: "1.6rem",
+                          color: "#fff",
+                          textShadow: "0 2px 8px rgba(0,0,0,0.9)",
+                        }}
+                      >
+                        {completedDays}/{totalDays}
+                      </Typography>
+
+                      <Typography
+                        sx={{
+                          fontSize: "1.2rem",
+                          color: "rgba(255,255,255,0.8)",
+                          textShadow: "0 2px 8px rgba(0,0,0,0.9)",
+                          textAlign: "center",
+                          lineHeight: 1.1,
+                        }}
+                      >
+                        días <br /> completados
+                      </Typography>
+                    </Box>
                   </Box>
                 </Box>
-              </Box>
+              )}
             </Box>
 
             {!hasWorkout && (
@@ -669,31 +912,78 @@ export default function WorkoutScreen() {
               </Typography>
             )}
 
-            {workout &&
-              sortedDays.map((day) => {
-                const status = dayStatus[day.id];
+            {loadingDays
+              ? [1, 2].map((day) => (
+                  <Box
+                    key={day}
+                    sx={{
+                      p: 2.5,
+                      borderRadius: 3,
+                      background: darkMode ? "rgba(15,23,42,0.65)" : "rgba(255,255,255,0.12)",
+                      border: "1px solid rgba(255,255,255,0.18)",
+                      boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+                    }}
+                  >
+                    {/* Nombre del día */}
+                    <Skeleton variant="text" width="55%" height={35} sx={{ bgcolor: "rgba(255,255,255,0.2)" }} />
 
-                return (
-                  <GymCard
-                    key={day.id}
-                    title={day.name}
-                    subtitle={
-                      <MuscleChips
-                        muscles={sortMuscles(day.muscles)}
-                        chipSx={{ fontWeight: 600, fontSize: "1.05rem" }}
+                    {/* Músculos */}
+                    <Stack direction="row" spacing={1} mt={1} justifyContent="center">
+                      <Skeleton
+                        variant="rounded"
+                        width={75}
+                        height={28}
+                        sx={{
+                          bgcolor: "rgba(255,255,255,0.18)",
+                          borderRadius: 5,
+                        }}
                       />
-                    }
-                    onClick={() => handleDayClick(day)}
-                    onPointerDown={(e) => handleDayPressStart(e, day)}
-                    onPointerMove={handleDayMove}
-                    onPointerUp={handleDayPressEnd}
-                    onPointerLeave={handleDayPressEnd}
-                    onPointerCancel={handleDayPressEnd}
-                    status={status}
-                    showArrow={true}
-                  />
-                );
-              })}
+                      <Skeleton
+                        variant="rounded"
+                        width={90}
+                        height={28}
+                        sx={{
+                          bgcolor: "rgba(255,255,255,0.18)",
+                          borderRadius: 5,
+                        }}
+                      />
+                      <Skeleton
+                        variant="rounded"
+                        width={65}
+                        height={28}
+                        sx={{
+                          bgcolor: "rgba(255,255,255,0.18)",
+                          borderRadius: 5,
+                        }}
+                      />
+                    </Stack>
+                  </Box>
+                ))
+              : workout &&
+                sortedDays.map((day) => {
+                  const status = dayStatus[day.id];
+
+                  return (
+                    <GymCard
+                      key={day.id}
+                      title={day.name}
+                      subtitle={
+                        <MuscleChips
+                          muscles={sortMuscles(day.muscles)}
+                          chipSx={{ fontWeight: 600, fontSize: "1.05rem" }}
+                        />
+                      }
+                      onClick={() => handleDayClick(day)}
+                      onPointerDown={(e) => handleDayPressStart(e, day)}
+                      onPointerMove={handleDayMove}
+                      onPointerUp={handleDayPressEnd}
+                      onPointerLeave={handleDayPressEnd}
+                      onPointerCancel={handleDayPressEnd}
+                      status={status}
+                      showArrow={true}
+                    />
+                  );
+                })}
 
             <PrimaryButton label="📊 Estadísticas" to={`/stats/${userId}`} sx={{ fontSize: "1.2rem" }} />
 
@@ -918,6 +1208,41 @@ export default function WorkoutScreen() {
                   )}
                 </Box>
               </Box>
+              <TextField
+                label="Peso corporal (kg)"
+                type="number"
+                fullWidth
+                value={weight}
+                onChange={(e) => setWeight(e.target.value)}
+                placeholder="Ej. 68.5"
+                slotProps={{
+                  htmlInput: {
+                    min: 0,
+                    step: 0.1,
+                  },
+                }}
+                sx={{
+                  mt: 1,
+                  "& .MuiOutlinedInput-root": {
+                    color: darkMode ? "#f8fafc" : "#111827",
+                    "& fieldset": {
+                      borderColor: darkMode ? "#64748b" : "#bdbdbd",
+                    },
+                    "&:hover fieldset": {
+                      borderColor: "#ec0c0c",
+                    },
+                    "&.Mui-focused fieldset": {
+                      borderColor: "#ec0c0c",
+                    },
+                  },
+                  "& .MuiInputLabel-root": {
+                    color: darkMode ? "#cbd5e1" : "#666",
+                  },
+                  "& .MuiInputLabel-root.Mui-focused": {
+                    color: "#ec0c0c",
+                  },
+                }}
+              />
             </Box>
           </AnimatedDialog>
           <InfoTooltip

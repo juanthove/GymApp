@@ -503,8 +503,12 @@ public class UserAchievementServiceImpl implements UserAchievementService {
 
         for (WorkoutSet set : sets) {
 
-            double volume = set.getWeight() * set.getReps()
-                    * (set.getMultiplier() != null ? set.getMultiplier() : 1);
+            double volume = ((set.getWeight() != null ? set.getWeight() : 0.0)
+                    * (set.getMultiplier() != null ? set.getMultiplier() : 1)
+                    + (set.getBodyWeightContribution() != null
+                            ? set.getBodyWeightContribution()
+                            : 0.0))
+                    * (set.getReps() != null ? set.getReps() : 0);
 
             Exercise ex = set.getWorkoutExercise().getUserExercise().getExercise();
             MuscleType muscle = ex.getMuscle();
@@ -587,6 +591,8 @@ public class UserAchievementServiceImpl implements UserAchievementService {
 
             UserAchievement ua = uaMap.get(ach.getId());
 
+            boolean createdNow = false;
+
             // Crear si no existe
             if (ua == null) {
                 ua = new UserAchievement();
@@ -594,6 +600,7 @@ public class UserAchievementServiceImpl implements UserAchievementService {
                 ua.setAchievement(ach);
                 ua.setProgress(calculateInitialProgress(user, ach, workoutDayId));
                 ua.setProgressUpdatedAt(LocalDateTime.now());
+                createdNow = true;
             }
 
             if (ua.getUnlockedAt() != null) {
@@ -620,7 +627,9 @@ public class UserAchievementServiceImpl implements UserAchievementService {
                         progressToAdd = totalVolume;
                     }
 
-                    calculateVolumeProgress(user, ach, ua, progressToAdd);
+                    if (!createdNow) {
+                        calculateVolumeProgress(user, ach, ua, progressToAdd);
+                    }
                 }
 
                 case STREAK -> {

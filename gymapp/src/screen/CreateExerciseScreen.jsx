@@ -43,7 +43,7 @@ import AnimatedDialog from "../components/AnimatedDialog";
 import SortableList from "../components/sortable/SortableList";
 import SortableItem from "../components/sortable/SortableItem";
 
-import { muscleLabels, typeLabels, modeLabels, sortMuscles } from "../config/muscleConfig";
+import { muscleLabels, typeLabels, modeLabels, sortMuscles, typeOrder } from "../config/muscleConfig";
 import { normalizeText } from "../utils/stringUtils";
 
 export default function CreateExerciseScreen() {
@@ -56,6 +56,7 @@ export default function CreateExerciseScreen() {
   const [muscle, setMuscle] = useState("");
   const [type, setType] = useState("PRIMARY");
   const [mode, setMode] = useState(null);
+  const [bodyWeightFactor, setBodyWeightFactor] = useState("0");
 
   const [image, setImage] = useState(null);
   const [video, setVideo] = useState(null);
@@ -122,6 +123,16 @@ export default function CreateExerciseScreen() {
     return matchesName && matchesType && matchesMuscle;
   });
 
+  const sortedFilteredExercises = [...filteredExercises].sort((a, b) => {
+    const typeComparison = (typeOrder[a.type] ?? Infinity) - (typeOrder[b.type] ?? Infinity);
+
+    if (typeComparison !== 0) {
+      return typeComparison;
+    }
+
+    return (a.exerciseOrder ?? Infinity) - (b.exerciseOrder ?? Infinity);
+  });
+
   useEffect(() => {
     loadExercises();
   }, []);
@@ -139,6 +150,7 @@ export default function CreateExerciseScreen() {
     setType("PRIMARY");
     setMode(null);
     setMuscle("");
+    setBodyWeightFactor("0");
     setImage(null);
     setVideo(null);
     setIcon(null);
@@ -171,6 +183,7 @@ export default function CreateExerciseScreen() {
     setMuscle(ex.muscle || "");
     setType(ex.type || "PRIMARY");
     setMode(ex.mode || null);
+    setBodyWeightFactor(String(ex.bodyWeightFactor ?? 0));
 
     setIconPreview(null);
     setImagePreview(null);
@@ -194,6 +207,18 @@ export default function CreateExerciseScreen() {
       return;
     }
 
+    const parsedBodyWeightFactor = Number(bodyWeightFactor);
+
+    if (
+      bodyWeightFactor.trim() === "" ||
+      !Number.isFinite(parsedBodyWeightFactor) ||
+      parsedBodyWeightFactor < 0 ||
+      parsedBodyWeightFactor > 1
+    ) {
+      showMessage("El factor debe estar entre 0 y 1", "warning");
+      return;
+    }
+
     try {
       if (selectedId === "new") {
         await createExercise({
@@ -202,6 +227,7 @@ export default function CreateExerciseScreen() {
           muscle,
           type,
           mode,
+          bodyWeightFactor: parsedBodyWeightFactor,
           image,
           video,
           icon,
@@ -215,6 +241,7 @@ export default function CreateExerciseScreen() {
           muscle,
           type,
           mode,
+          bodyWeightFactor: parsedBodyWeightFactor,
           image,
           video,
           icon,
@@ -463,6 +490,22 @@ export default function CreateExerciseScreen() {
                 renderInput={(params) => <TextField {...params} label="Modo de ejercicio" />}
               />
 
+              {/* FACTOR DE PESO CORPORAL */}
+
+              <TextField
+                label="Factor de peso corporal"
+                type="number"
+                fullWidth
+                value={bodyWeightFactor}
+                onChange={(e) => setBodyWeightFactor(e.target.value)}
+                inputProps={{
+                  min: 0,
+                  max: 1,
+                  step: 0.01,
+                }}
+                helperText="Indica qué proporción del peso corporal interviene en el ejercicio (0 a 1). Ej.: 1 = 100%, 0.5 = 50%, 0 = ninguno."
+              />
+
               {/* ICON */}
 
               <FileUploadField
@@ -704,7 +747,7 @@ export default function CreateExerciseScreen() {
                 </Box>
               </Box>
 
-              {filteredExercises.map((ex) => {
+              {sortedFilteredExercises.map((ex) => {
                 const isSelected = selectedId === ex.id;
 
                 return (

@@ -12,6 +12,7 @@ public record UserRequest(
         @NotBlank @Size(max = 100) String name,
         @NotBlank @Size(max = 100) String surname,
         @NotNull Gender gender,
+        @NotNull Double weight,
         @NotNull @Min(1) @Max(7) Integer gymDaysPerWeek,
         @NotNull Long userLevelId) {
 }

@@ -9,17 +9,25 @@ export async function getExerciseById(id) {
   return apiRequest(`/api/exercises/${id}`);
 }
 
+// Crear ejercicio
 export async function createExercise(exercise) {
   const formData = new FormData();
 
-  formData.append("name", exercise.name);
-  formData.append("description", exercise.description);
-  formData.append("muscle", exercise.muscle);
+  const exerciseData = {
+    name: exercise.name,
+    description: exercise.description,
+    muscle: exercise.muscle,
+    type: exercise.type,
+    mode: exercise.mode || null,
+    bodyWeightFactor: exercise.bodyWeightFactor ?? 0.0,
+  };
 
-  formData.append("type", exercise.type);
-  if (exercise.mode) {
-    formData.append("mode", exercise.mode);
-  }
+  formData.append(
+    "exercise",
+    new Blob([JSON.stringify(exerciseData)], {
+      type: "application/json",
+    }),
+  );
 
   if (exercise.image) {
     formData.append("image", exercise.image);
@@ -39,17 +47,25 @@ export async function createExercise(exercise) {
   });
 }
 
+// Actualizar ejercicio
 export async function updateExercise(id, exercise) {
   const formData = new FormData();
 
-  formData.append("name", exercise.name);
-  formData.append("description", exercise.description);
-  formData.append("muscle", exercise.muscle);
+  const exerciseData = {
+    name: exercise.name,
+    description: exercise.description,
+    muscle: exercise.muscle,
+    type: exercise.type,
+    mode: exercise.mode || null,
+    bodyWeightFactor: exercise.bodyWeightFactor ?? 0.0,
+  };
 
-  formData.append("type", exercise.type);
-  if (exercise.mode) {
-    formData.append("mode", exercise.mode);
-  }
+  formData.append(
+    "exercise",
+    new Blob([JSON.stringify(exerciseData)], {
+      type: "application/json",
+    }),
+  );
 
   if (exercise.image) {
     formData.append("image", exercise.image);
@@ -63,9 +79,9 @@ export async function updateExercise(id, exercise) {
     formData.append("icon", exercise.icon);
   }
 
-  formData.append("deleteImage", exercise.deleteImage);
-  formData.append("deleteVideo", exercise.deleteVideo);
-  formData.append("deleteIcon", exercise.deleteIcon);
+  formData.append("deleteImage", exercise.deleteImage ?? false);
+  formData.append("deleteVideo", exercise.deleteVideo ?? false);
+  formData.append("deleteIcon", exercise.deleteIcon ?? false);
 
   return apiRequest(`/api/exercises/${id}`, {
     method: "PUT",

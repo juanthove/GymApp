@@ -1,11 +1,12 @@
 package com.gymapp.controller;
 
+import com.gymapp.dto.request.ExerciseRequest;
 import com.gymapp.dto.response.ExerciseResponse;
-import com.gymapp.model.ExerciseType;
 import com.gymapp.model.Exercise;
-import com.gymapp.model.ExerciseMode;
-import com.gymapp.model.MuscleType;
 import com.gymapp.service.ExerciseService;
+
+import jakarta.validation.Valid;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
@@ -34,35 +35,28 @@ public class ExerciseController {
 
     @PostMapping
     public ExerciseResponse createExercise(
-            @RequestParam("name") String name,
-            @RequestParam(value = "description", required = false) String description,
-            @RequestParam("muscle") MuscleType muscle,
-            @RequestParam("type") ExerciseType type,
-            @RequestParam(value = "mode", required = false) ExerciseMode mode,
-            @RequestParam(value = "image", required = false) MultipartFile image,
-            @RequestParam(value = "video", required = false) MultipartFile video,
-            @RequestParam(value = "icon", required = false) MultipartFile icon) throws IOException {
-        return exerciseService.createExercise(name, description, type, mode, muscle, image, video, icon);
+            @Valid @RequestPart("exercise") ExerciseRequest request,
+            @RequestPart(value = "image", required = false) MultipartFile image,
+            @RequestPart(value = "video", required = false) MultipartFile video,
+            @RequestPart(value = "icon", required = false) MultipartFile icon) throws IOException {
+
+        return exerciseService.createExercise(request, image, video, icon);
     }
 
     @PutMapping("/{id}")
     public ExerciseResponse updateExercise(
             @PathVariable Long id,
-            @RequestParam("name") String name,
-            @RequestParam(value = "description", required = false) String description,
-            @RequestParam("muscle") MuscleType muscle,
-            @RequestParam("type") ExerciseType type,
-            @RequestParam(value = "mode", required = false) ExerciseMode mode,
-            @RequestParam(value = "image", required = false) MultipartFile image,
-            @RequestParam(value = "video", required = false) MultipartFile video,
-            @RequestParam(value = "icon", required = false) MultipartFile icon,
+            @Valid @RequestPart("exercise") ExerciseRequest request,
+            @RequestPart(value = "image", required = false) MultipartFile image,
+            @RequestPart(value = "video", required = false) MultipartFile video,
+            @RequestPart(value = "icon", required = false) MultipartFile icon,
             @RequestParam(value = "deleteImage", required = false) Boolean deleteImage,
             @RequestParam(value = "deleteVideo", required = false) Boolean deleteVideo,
             @RequestParam(value = "deleteIcon", required = false) Boolean deleteIcon) throws IOException {
-        return exerciseService.updateExercise(id, name, description, type, mode, muscle, image, video,
-                icon,
-                deleteImage,
-                deleteVideo, deleteIcon);
+
+        return exerciseService.updateExercise(
+                id, request, image, video, icon,
+                deleteImage, deleteVideo, deleteIcon);
     }
 
     @GetMapping("/icon/{filename}")

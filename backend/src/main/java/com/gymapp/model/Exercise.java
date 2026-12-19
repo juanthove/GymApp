@@ -34,4 +34,6 @@ public class Exercise {
     private ExerciseMode mode;
 
     private Integer exerciseOrder;
+
+    private Double bodyWeightFactor = 0.0;
 }
