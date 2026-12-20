@@ -140,12 +140,14 @@ export default function WorkoutScreen() {
 
       const w = await getWorkoutById(current.id);
 
-      const statuses = {};
+      const statusResults = await Promise.all(
+        w.days.map(async (day) => {
+          const status = await getWorkoutDayStatus(day.id);
+          return [day.id, status];
+        }),
+      );
 
-      for (const day of w.days) {
-        const status = await getWorkoutDayStatus(day.id);
-        statuses[day.id] = status;
-      }
+      const statuses = Object.fromEntries(statusResults);
 
       setDayStatus(statuses);
       setWorkout(w);
