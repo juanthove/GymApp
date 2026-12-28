@@ -21,6 +21,7 @@ public record WorkoutFullResponse(
     public record DayItem(
             Long id,
             String name,
+            Set<MuscleType> originalMuscles,
             Set<MuscleType> muscles,
             int dayOrder,
             String muscleImage,

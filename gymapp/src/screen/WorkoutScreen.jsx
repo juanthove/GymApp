@@ -9,12 +9,7 @@ import { sortMuscles } from "../config/muscleConfig";
 
 import { getUserById, getCurrentWorkout, logoutUser, updateUserSettings } from "../services/userService";
 import { getWorkoutById } from "../services/workoutService";
-import {
-  startWorkoutDay,
-  cancelWorkoutDay,
-  getWorkoutDayStatus,
-  getWorkoutDayImageUrl,
-} from "../services/workoutDayService";
+import { startWorkoutDay, cancelWorkoutDay, getWorkoutDayImageUrl } from "../services/workoutDayService";
 import { getRandomPhrase } from "../services/phraseService";
 
 import {
@@ -31,7 +26,7 @@ import {
 
 import SettingsIcon from "@mui/icons-material/Settings";
 
-import { fontSize, keyframes } from "@mui/system";
+import { keyframes } from "@mui/system";
 
 import GymCard from "../components/GymCard";
 import BackButton from "../components/BackButton";
@@ -140,14 +135,7 @@ export default function WorkoutScreen() {
 
       const w = await getWorkoutById(current.id);
 
-      const statusResults = await Promise.all(
-        w.days.map(async (day) => {
-          const status = await getWorkoutDayStatus(day.id);
-          return [day.id, status];
-        }),
-      );
-
-      const statuses = Object.fromEntries(statusResults);
+      const statuses = Object.fromEntries(w.days.map((day) => [day.id, day.status]));
 
       setDayStatus(statuses);
       setWorkout(w);
@@ -225,15 +213,13 @@ export default function WorkoutScreen() {
       const currentStatus = dayStatus[selectedDay.id];
 
       if (currentStatus === "NOT_STARTED") {
-        await startWorkoutDay(selectedDay.id);
+        const response = await startWorkoutDay(selectedDay.id);
+
+        setDayStatus((prev) => ({
+          ...prev,
+          [selectedDay.id]: response.status,
+        }));
       }
-
-      const newStatus = await getWorkoutDayStatus(selectedDay.id);
-
-      setDayStatus((prev) => ({
-        ...prev,
-        [selectedDay.id]: newStatus,
-      }));
 
       navigate(`/exercise/${userId}/${selectedDay.id}`);
     } catch (e) {
@@ -340,13 +326,11 @@ export default function WorkoutScreen() {
     if (!selectedDay) return;
 
     try {
-      await cancelWorkoutDay(selectedDay.id);
-
-      const newStatus = await getWorkoutDayStatus(selectedDay.id);
+      const response = await cancelWorkoutDay(selectedDay.id);
 
       setDayStatus((prev) => ({
         ...prev,
-        [selectedDay.id]: newStatus,
+        [selectedDay.id]: response.status,
       }));
 
       setSelectedDay(null);
@@ -458,17 +442,14 @@ export default function WorkoutScreen() {
                   justifyContent: "space-between",
                   alignItems: "center",
                   px: 2,
-                  py: 1.2,
+                  py: 1.6,
                   mb: 3,
                   borderRadius: 3,
                   backdropFilter: "blur(10px)",
                   background: darkMode ? "rgba(15,23,42,0.65)" : "rgba(255,255,255,0.15)",
                   border: darkMode ? "1px solid rgba(148,163,184,0.24)" : "1px solid rgba(255,255,255,0.25)",
                   boxShadow: darkMode ? "0 4px 12px rgba(2,6,23,0.45)" : "0 4px 12px rgba(0,0,0,0.2)",
-                  width: {
-                    xs: "90%",
-                    md: "100%",
-                  },
+                  width: "100%",
                   maxWidth: "800px",
                   mx: "auto",
                 }}

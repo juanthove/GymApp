@@ -117,12 +117,12 @@ public class PersonalRecordServiceImpl implements PersonalRecordService {
     public ExerciseRecordsResponse getExerciseRecords(Long exerciseId) {
 
         PersonalRecord maleRecord = personalRecordRepository
-                .findFirstByExercise_IdAndUser_GenderOrderByWeightDescDateDesc(
+                .findFirstByExercise_IdAndUser_GenderOrderByWeightDescDateAsc(
                         exerciseId, Gender.MALE)
                 .orElse(null);
 
         PersonalRecord femaleRecord = personalRecordRepository
-                .findFirstByExercise_IdAndUser_GenderOrderByWeightDescDateDesc(
+                .findFirstByExercise_IdAndUser_GenderOrderByWeightDescDateAsc(
                         exerciseId, Gender.FEMALE)
                 .orElse(null);
 

@@ -33,6 +33,107 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, Long> {
             Long userId,
             LocalDateTime to);
 
+    // Obtener la primer y ultima fecha de las series de un usuario en una fecha
+    // dada
+    @Query(value = """
+            SELECT
+                MIN(ws.performed_at),
+                MAX(ws.performed_at)
+            FROM workout_set ws
+            JOIN workout_exercise we ON ws.workout_exercise_id = we.id
+            JOIN user_exercise ue ON we.user_exercise_id = ue.id
+            JOIN exercise e ON ue.exercise_id = e.id
+            WHERE ws.user_id = :userId
+                AND (
+                    CAST(:from AS timestamp) IS NULL
+                    OR ws.performed_at >= CAST(:from AS timestamp)
+                )
+                AND (
+                    CAST(:to AS timestamp) IS NULL
+                    OR ws.performed_at <= CAST(:to AS timestamp)
+                )
+                AND (
+                    CAST(:muscle AS varchar) IS NULL
+                    OR e.muscle = CAST(:muscle AS varchar)
+                )
+            """, nativeQuery = true)
+    List<Object[]> findMinMaxPerformedAt(
+            @Param("userId") Long userId,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to,
+            @Param("muscle") String muscle);
+
+    // Obtener el volumen total en un rango de fechas
+    @Query(value = """
+            SELECT COALESCE(
+                SUM(
+                    (
+                        COALESCE(ws.weight, 0) * COALESCE(ws.multiplier, 1)
+                        + COALESCE(ws.body_weight_contribution, 0)
+                    ) * COALESCE(ws.reps, 0)
+                ), 0
+            )
+            FROM workout_set ws
+            JOIN workout_exercise we ON ws.workout_exercise_id = we.id
+            JOIN user_exercise ue ON we.user_exercise_id = ue.id
+            JOIN exercise e ON ue.exercise_id = e.id
+            WHERE ws.user_id = :userId
+                AND (
+                    CAST(:from AS timestamp) IS NULL
+                    OR ws.performed_at >= CAST(:from AS timestamp)
+                )
+                AND (
+                    CAST(:to AS timestamp) IS NULL
+                    OR ws.performed_at <= CAST(:to AS timestamp)
+                )
+                AND (
+                    CAST(:muscle AS varchar) IS NULL
+                    OR e.muscle = CAST(:muscle AS varchar)
+                )
+            """, nativeQuery = true)
+    Double findTotalVolumeByUserAndDateRange(
+            @Param("userId") Long userId,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to,
+            @Param("muscle") String muscle);
+
+    // Obtener el volumen total por periodo en un rango de fechas
+    @Query(value = """
+            SELECT
+                CAST(DATE_TRUNC(:granularity, ws.performed_at) AS date) AS period,
+                SUM(
+                    (
+                        COALESCE(ws.weight, 0) * COALESCE(ws.multiplier, 1)
+                        + COALESCE(ws.body_weight_contribution, 0)
+                    ) * COALESCE(ws.reps, 0)
+                ) AS total_volume
+            FROM workout_set ws
+            JOIN workout_exercise we ON ws.workout_exercise_id = we.id
+            JOIN user_exercise ue ON we.user_exercise_id = ue.id
+            JOIN exercise e ON ue.exercise_id = e.id
+            WHERE ws.user_id = :userId
+                AND (
+                    CAST(:from AS timestamp) IS NULL
+                    OR ws.performed_at >= CAST(:from AS timestamp)
+                )
+                AND (
+                    CAST(:to AS timestamp) IS NULL
+                    OR ws.performed_at <= CAST(:to AS timestamp)
+                )
+                AND (
+                    CAST(:muscle AS varchar) IS NULL
+                    OR e.muscle = CAST(:muscle AS varchar)
+                )
+            GROUP BY period
+            ORDER BY period ASC
+            """, nativeQuery = true)
+    List<Object[]> findVolumeSeriesByUserAndDateRange(
+            @Param("userId") Long userId,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to,
+            @Param("muscle") String muscle,
+            @Param("granularity") String granularity);
+
     // Obtener volumen por musculo en un rango de fechas
     @Query(value = """
             WITH all_weekly AS (

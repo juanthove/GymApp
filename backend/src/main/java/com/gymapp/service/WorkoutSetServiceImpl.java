@@ -30,7 +30,6 @@ import java.util.Comparator;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.List;
-import java.util.stream.Collectors;
 import java.sql.Timestamp;
 
 @Service
@@ -82,28 +81,32 @@ public class WorkoutSetServiceImpl implements WorkoutSetService {
         return sets.stream().map(this::toResponse).toList();
     }
 
-    private List<WorkoutSet> filterByMuscle(List<WorkoutSet> sets, MuscleType muscle) {
-        if (muscle == null)
-            return sets;
-
-        return sets.stream()
-                .filter(set -> muscle.equals(resolveMuscle(set)))
-                .toList();
-    }
-
     @Override
-    public WorkoutSetVolumeResponse getTotalVolumeByUserAndDateRange(Long userId, LocalDate from, LocalDate to,
+    public WorkoutSetVolumeResponse getTotalVolumeByUserAndDateRange(
+            Long userId,
+            LocalDate from,
+            LocalDate to,
             MuscleType muscle) {
 
-        List<WorkoutSet> sets = getSetsByDateFilter(userId, from, to);
+        LocalDateTime fromDateTime = from != null
+                ? from.atStartOfDay()
+                : null;
 
-        sets = filterByMuscle(sets, muscle);
+        LocalDateTime toDateTime = to != null
+                ? to.atTime(LocalTime.MAX)
+                : null;
 
-        double totalVolume = sets.stream()
-                .mapToDouble(this::calculateSetVolume)
-                .sum();
+        Double totalVolume = workoutSetRepository.findTotalVolumeByUserAndDateRange(
+                userId,
+                fromDateTime,
+                toDateTime,
+                muscle != null ? muscle.name() : null);
 
-        return new WorkoutSetVolumeResponse(userId, from, to, totalVolume);
+        return new WorkoutSetVolumeResponse(
+                userId,
+                from,
+                to,
+                totalVolume != null ? totalVolume : 0.0);
     }
 
     // Obtiene el volumen semanal por músculo en un rango de fechas junto al maximo
@@ -225,62 +228,87 @@ public class WorkoutSetServiceImpl implements WorkoutSetService {
                 totalWeeks);
     }
 
-    private LocalDate resolveDateByGranularity(WorkoutSet set, Granularity granularity) {
-
-        LocalDate date = set.getPerformedAt().toLocalDate();
-
-        return switch (granularity) {
-            case DAY -> date;
-
-            case WEEK -> date.with(java.time.DayOfWeek.MONDAY);
-
-            case MONTH -> date.withDayOfMonth(1);
-        };
-    }
-
-    private Granularity resolveGranularity(List<WorkoutSet> sets, LocalDate from, LocalDate to, Granularity requested) {
+    private Granularity resolveGranularity(
+            Long userId,
+            LocalDate from,
+            LocalDate to,
+            Granularity requested,
+            MuscleType muscle) {
 
         if (requested != null) {
             return requested;
         }
 
-        if (!sets.isEmpty()) {
+        LocalDateTime fromDateTime = from != null
+                ? from.atStartOfDay()
+                : null;
 
-            LocalDate minDate = sets.get(0).getPerformedAt().toLocalDate();
-            LocalDate maxDate = sets.get(sets.size() - 1).getPerformedAt().toLocalDate();
+        LocalDateTime toDateTime = to != null
+                ? to.atTime(LocalTime.MAX)
+                : null;
 
-            long days = ChronoUnit.DAYS.between(minDate, maxDate);
+        List<Object[]> results = workoutSetRepository.findMinMaxPerformedAt(
+                userId,
+                fromDateTime,
+                toDateTime,
+                muscle != null ? muscle.name() : null);
 
-            if (days <= 30)
-                return Granularity.DAY;
-            if (days <= 180)
-                return Granularity.WEEK;
-            return Granularity.MONTH;
+        if (results.isEmpty() || results.get(0)[0] == null
+                || results.get(0)[1] == null) {
+            return Granularity.DAY;
         }
 
-        return Granularity.DAY;
+        Object[] dates = results.get(0);
+
+        LocalDate minDate = ((Timestamp) dates[0])
+                .toLocalDateTime().toLocalDate();
+
+        LocalDate maxDate = ((Timestamp) dates[1])
+                .toLocalDateTime().toLocalDate();
+
+        long days = ChronoUnit.DAYS.between(minDate, maxDate);
+
+        if (days <= 30) {
+            return Granularity.DAY;
+        }
+
+        if (days <= 180) {
+            return Granularity.WEEK;
+        }
+
+        return Granularity.MONTH;
     }
 
     @Override
-    public WorkoutVolumeResponse getVolumeSeriesByUserAndDateRange(Long userId, LocalDate from, LocalDate to,
-            Granularity granularity, MuscleType muscle) {
+    public WorkoutVolumeResponse getVolumeSeriesByUserAndDateRange(
+            Long userId,
+            LocalDate from,
+            LocalDate to,
+            Granularity granularity,
+            MuscleType muscle) {
 
-        List<WorkoutSet> sets = getSetsByDateFilter(userId, from, to);
+        Granularity resolvedGranularity = resolveGranularity(
+                userId, from, to, granularity, muscle);
 
-        sets = filterByMuscle(sets, muscle);
+        LocalDateTime fromDateTime = from != null
+                ? from.atStartOfDay()
+                : null;
 
-        Granularity resolvedGranularity = resolveGranularity(sets, from, to, granularity);
+        LocalDateTime toDateTime = to != null
+                ? to.atTime(LocalTime.MAX)
+                : null;
 
-        Map<LocalDate, Double> grouped = sets.stream()
-                .collect(Collectors.groupingBy(
-                        set -> resolveDateByGranularity(set, resolvedGranularity),
-                        Collectors.summingDouble(this::calculateSetVolume)));
+        List<Object[]> results = workoutSetRepository.findVolumeSeriesByUserAndDateRange(
+                userId,
+                fromDateTime,
+                toDateTime,
+                muscle != null ? muscle.name() : null,
+                resolvedGranularity.name().toLowerCase());
 
-        List<WorkoutSetVolumePointResponse> data = grouped.entrySet().stream()
-                .map(entry -> new WorkoutSetVolumePointResponse(
-                        entry.getKey(),
-                        entry.getValue()))
-                .sorted(Comparator.comparing(WorkoutSetVolumePointResponse::date))
+        List<WorkoutSetVolumePointResponse> data = results.stream()
+                .map(row -> new WorkoutSetVolumePointResponse(
+                        ((java.sql.Date) row[0]).toLocalDate(),
+                        ((Number) row[1]).doubleValue()))
                 .toList();
 
         return new WorkoutVolumeResponse(resolvedGranularity, data);
@@ -414,21 +442,6 @@ public class WorkoutSetServiceImpl implements WorkoutSetService {
         }
 
         return workoutDay.getWorkout().getUser();
-    }
-
-    private double calculateSetVolume(WorkoutSet set) {
-        int reps = set.getReps() != null ? set.getReps() : 0;
-        double weight = set.getWeight() != null ? set.getWeight() : 0.0;
-        int multiplier = set.getMultiplier() != null ? set.getMultiplier() : 1;
-        return reps * weight * multiplier;
-    }
-
-    private MuscleType resolveMuscle(WorkoutSet set) {
-        if (set.getWorkoutExercise() == null || set.getWorkoutExercise().getUserExercise() == null
-                || set.getWorkoutExercise().getUserExercise().getExercise() == null) {
-            return null;
-        }
-        return set.getWorkoutExercise().getUserExercise().getExercise().getMuscle();
     }
 
 }

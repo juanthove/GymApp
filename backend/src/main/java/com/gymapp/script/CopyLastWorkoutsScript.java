@@ -1,5 +1,6 @@
 package com.gymapp.script;
 
+import com.gymapp.model.MuscleType;
 import com.gymapp.model.User;
 import com.gymapp.model.Workout;
 import com.gymapp.model.WorkoutDay;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Script que copia el último workout (el más reciente) de cada usuario.
@@ -108,10 +110,12 @@ public class CopyLastWorkoutsScript {
                 newDay.setDayOrder(oldDay.getDayOrder());
                 newDay.setMuscleImage(oldDay.getMuscleImage());
                 newDay.setAbdominal(false);
-                newDay.setMuscles(
-                        oldDay.getMuscles() != null
-                                ? new HashSet<>(oldDay.getMuscles())
-                                : new HashSet<>());
+                Set<MuscleType> originalMuscles = oldDay.getOriginalMuscles() != null
+                        ? new HashSet<>(oldDay.getOriginalMuscles())
+                        : new HashSet<>();
+
+                newDay.setOriginalMuscles(new HashSet<>(originalMuscles));
+                newDay.setMuscles(new HashSet<>(originalMuscles));
                 newDay.setWorkout(newWorkout);
                 newDay = workoutDayRepository.save(newDay);
 

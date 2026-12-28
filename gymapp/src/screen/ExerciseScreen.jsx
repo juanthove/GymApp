@@ -20,7 +20,6 @@ import { muscleLabels, typeLabels, typeOrder, sortMuscles } from "../config/musc
 import { normalizeText } from "../utils/stringUtils";
 
 import {
-  getWorkoutExercises,
   completeWorkoutExercise,
   uncompleteWorkoutExercise,
   markWorkoutExerciseSelected,
@@ -38,9 +37,6 @@ import {
 } from "../services/workoutDayService";
 
 import {
-  getWorkoutSets,
-  getWorkoutSetById,
-  getWorkoutSetsByUser,
   getWorkoutSetsByWorkoutExercise,
   createWorkoutSet,
   updateWorkoutSet,
@@ -78,6 +74,7 @@ import {
   InputAdornment,
   Checkbox,
   Avatar,
+  Skeleton,
 } from "@mui/material";
 
 import GroupIcon from "@mui/icons-material/Group";
@@ -88,11 +85,13 @@ export default function ExerciseScreen() {
   const { darkMode } = useDarkMode();
 
   const [user, setUser] = useState(null);
+  const [userLoading, setUserLoading] = useState(true);
 
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("success");
 
   //SELECTOR DE EJERCICIOS
+  const [exercisesLoading, setExercisesLoading] = useState(true);
   const [allExercises, setAllExercises] = useState([]);
   const [availableExercises, setAvailableExercises] = useState([]);
   const [workoutMuscles, setWorkoutMuscles] = useState([]);
@@ -318,6 +317,8 @@ export default function ExerciseScreen() {
   };
 
   const loadData = async () => {
+    setExercisesLoading(true);
+
     try {
       const [abs, workoutDayData, userData] = await Promise.all([
         isAbdominalWorkoutDay(workoutDayId),
@@ -327,6 +328,7 @@ export default function ExerciseScreen() {
 
       setIsAbdominal(abs);
       setUser(userData);
+      setUserLoading(false);
       setRegisterSets(userData.registerSets ?? true);
 
       setReps(workoutDayData.reps ?? null);
@@ -367,8 +369,11 @@ export default function ExerciseScreen() {
 
       setSelectedExerciseIds(selectedIds);
       setDisplayedExercises(selected);
+
+      setExercisesLoading(false);
     } catch (error) {
       console.error("Error cargando datos:", error);
+      setUserLoading(false);
     }
   };
 
@@ -400,6 +405,10 @@ export default function ExerciseScreen() {
       await updateWorkoutDayMuscles(workoutDayId, muscles);
 
       setWorkoutMuscles(muscles);
+
+      if (filterMuscle !== "ALL" && !muscles.includes(filterMuscle)) {
+        setFilterMuscle("ALL");
+      }
     } catch (error) {
       console.error("Error al actualizar los músculos:", error);
     }
@@ -646,11 +655,30 @@ export default function ExerciseScreen() {
   };
 
   const finishDayWithAbs = async () => {
-    await markAbdominalWorkoutDay(workoutDayId);
+    try {
+      const abdominalMuscles = [...new Set([...workoutMuscles, "ABDOMINALS"])];
 
-    setConfirmFinish(false);
+      // Seleccionar y guardar abdominales como único músculo del día.
+      await updateWorkoutDayMuscles(workoutDayId, abdominalMuscles);
+      setWorkoutMuscles(abdominalMuscles);
 
-    await loadData();
+      // Marcar el día como entrenamiento de abdominales.
+      await markAbdominalWorkoutDay(workoutDayId);
+
+      // Limpiar filtros anteriores.
+      setFilterMuscle("ALL");
+      setFilterType("ALL");
+      setFilterName("");
+
+      setConfirmFinish(false);
+
+      await loadData();
+
+      // Abrir directamente la lista de ejercicios.
+      setIsSelectionModalOpen(true);
+    } catch (error) {
+      console.error("Error al preparar el entrenamiento de abdominales:", error);
+    }
   };
 
   const addSet = () => {
@@ -1056,22 +1084,34 @@ export default function ExerciseScreen() {
           />
 
           <Box textAlign="center" sx={{ width: "100%" }}>
-            <Typography
-              textAlign="center"
-              sx={{
-                width: "100%",
-                fontWeight: 800,
-                fontSize: {
-                  xs: "1.5rem",
-                  md: "1.9rem",
-                },
-                letterSpacing: "0.8px",
-                color: "#fff",
-                textShadow: "0 3px 8px rgba(0,0,0,0.7)",
-              }}
-            >
-              {user?.name} {user?.surname}
-            </Typography>
+            {userLoading ? (
+              <Skeleton
+                variant="text"
+                width="33%"
+                height={35}
+                sx={{
+                  bgcolor: "rgba(255, 255, 255, 0.13)",
+                  mx: "auto",
+                }}
+              />
+            ) : (
+              <Typography
+                textAlign="center"
+                sx={{
+                  width: "100%",
+                  fontWeight: 800,
+                  fontSize: {
+                    xs: "1.5rem",
+                    md: "1.9rem",
+                  },
+                  letterSpacing: "0.8px",
+                  color: "#fff",
+                  textShadow: "0 3px 8px rgba(0,0,0,0.7)",
+                }}
+              >
+                {user?.name} {user?.surname}
+              </Typography>
+            )}
             <Typography
               textAlign="center"
               sx={{
@@ -1118,7 +1158,7 @@ export default function ExerciseScreen() {
 
         <Container maxWidth="sm" sx={{ mt: 6, pb: 15, zIndex: 2, position: "relative" }}>
           <Stack spacing={2} alignItems="center">
-            {selectedExerciseIds.length === 0 ? (
+            {!exercisesLoading && selectedExerciseIds.length === 0 ? (
               <Typography
                 textAlign="center"
                 sx={{

@@ -33,7 +33,7 @@ public interface PersonalRecordRepository extends JpaRepository<PersonalRecord, 
             """)
     List<PersonalRecordResponse> findPRsWithExercise(Long userId);
 
-    Optional<PersonalRecord> findFirstByExercise_IdAndUser_GenderOrderByWeightDescDateDesc(
+    Optional<PersonalRecord> findFirstByExercise_IdAndUser_GenderOrderByWeightDescDateAsc(
             Long exerciseId, Gender gender);
 
 }

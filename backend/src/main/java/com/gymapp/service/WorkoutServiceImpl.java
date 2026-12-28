@@ -147,6 +147,7 @@ public class WorkoutServiceImpl implements WorkoutService {
             dayList.add(new WorkoutFullResponse.DayItem(
                     day.getId(),
                     day.getName(),
+                    day.getOriginalMuscles(),
                     day.getMuscles(),
                     day.getDayOrder(),
                     day.getMuscleImage(),
@@ -246,6 +247,7 @@ public class WorkoutServiceImpl implements WorkoutService {
             day.setName(dayData.name());
             day.setDayOrder(dayData.dayOrder());
             day.setMuscleImage(dayData.muscleImage());
+            day.setOriginalMuscles(new HashSet<>(dayData.muscles()));
             day.setMuscles(new HashSet<>(dayData.muscles()));
             day.setWorkout(workout);
 

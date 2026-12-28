@@ -32,6 +32,12 @@ public class WorkoutDay {
     private LocalDateTime finishedAt;
 
     @ElementCollection
+    @CollectionTable(name = "workout_day_original_muscles", joinColumns = @JoinColumn(name = "workout_day_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "muscle")
+    private Set<MuscleType> originalMuscles = new HashSet<>();
+
+    @ElementCollection
     @CollectionTable(name = "workout_day_muscles", joinColumns = @JoinColumn(name = "workout_day_id"))
     @Enumerated(EnumType.STRING)
     @Column(name = "muscle")

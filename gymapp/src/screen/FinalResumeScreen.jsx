@@ -3,13 +3,13 @@ import useRequireAuth from "../hooks/useRequireAuth";
 import { useParams, useNavigate } from "react-router-dom";
 import { useDarkMode } from "../context/DarkModeContext";
 
-import { getUserById, getCurrentWorkout, logoutUser } from "../services/userService";
+import { getUserById, logoutUser } from "../services/userService";
 
 import backgroundImg from "../assets/gymproIcon.png";
 
-import { getWorkoutById } from "../services/workoutService";
+import { hasInProgressDays } from "../services/workoutService";
 
-import { getWorkoutDaySummary, getWorkoutDayStatus } from "../services/workoutDayService";
+import { getWorkoutDaySummary } from "../services/workoutDayService";
 
 import { Container, Typography, Stack, Button, Box, Skeleton } from "@mui/material";
 
@@ -106,15 +106,7 @@ export default function FinalResumeScreen() {
 
   const hasDayInProgress = async () => {
     try {
-      const current = await getCurrentWorkout(userId);
-
-      if (!current) return false;
-
-      const workout = await getWorkoutById(current.id);
-
-      const statuses = await Promise.all(workout.days.map((day) => getWorkoutDayStatus(day.id)));
-
-      return statuses.includes("IN_PROGRESS");
+      return await hasInProgressDays(userId);
     } catch (error) {
       console.error("Error al comprobar días en curso:", error);
       return false;

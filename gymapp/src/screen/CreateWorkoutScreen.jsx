@@ -200,7 +200,7 @@ export default function CreateWorkoutScreen() {
           }
         }
       } else {
-        if (day.muscles.length === 0) {
+        if ((day.originalMuscles ?? day.muscles).length === 0) {
           return validationError(`Debes seleccionar al menos un músculo para el día ${d + 1}`);
         }
       }
@@ -287,7 +287,6 @@ export default function CreateWorkoutScreen() {
   const checkInProgressDays = async (userId) => {
     try {
       const hasInProgress = await hasInProgressDays(userId);
-      console.log("checkInProgressDays result:", hasInProgress);
       setUserHasInProgressDays(hasInProgress);
     } catch (error) {
       console.error("Error al comprobar días en curso:", error);
@@ -299,6 +298,7 @@ export default function CreateWorkoutScreen() {
     return sourceDays.map((day) => ({
       id: editable ? day.id : crypto.randomUUID(),
       name: day.name,
+      originalMuscles: sortMuscles(day.originalMuscles || day.muscles || []),
       muscles: sortMuscles(day.muscles || []),
       dayOrder: day.dayOrder,
 
@@ -398,6 +398,7 @@ export default function CreateWorkoutScreen() {
       {
         id: crypto.randomUUID(),
         name: `Día ${days.length + 1}`,
+        originalMuscles: [],
         muscles: [],
         exercises: [],
         image: null,
@@ -468,6 +469,7 @@ export default function CreateWorkoutScreen() {
     const newDay = {
       id: crypto.randomUUID(),
       name: dayToCopy.name + " copia",
+      originalMuscles: [...(dayToCopy.originalMuscles ?? dayToCopy.muscles)],
       muscles: [...dayToCopy.muscles],
       image: null,
       deleteImage: false,
@@ -498,7 +500,8 @@ export default function CreateWorkoutScreen() {
     days: days.map((day, index) => ({
       name: day.name,
 
-      muscles: workoutType === "FIXED" ? calculateDayMuscles(day.exercises) : sortMuscles(day.muscles),
+      muscles:
+        workoutType === "FIXED" ? calculateDayMuscles(day.exercises) : sortMuscles(day.originalMuscles ?? day.muscles),
 
       muscleImage: day.deleteImage || day.image ? null : day.sourceMuscleImage || null,
 
@@ -1001,6 +1004,7 @@ export default function CreateWorkoutScreen() {
                     prevDays.map((day) => ({
                       ...day,
                       exercises: [],
+                      originalMuscles: [],
                       muscles: [],
                     })),
                   );
@@ -1102,7 +1106,11 @@ export default function CreateWorkoutScreen() {
                         alignItems: "center",
                       }}
                     >
-                      <MuscleChips muscles={sortMuscles(day.muscles)} />
+                      <MuscleChips
+                        muscles={sortMuscles(
+                          workoutType === "FIXED" ? day.muscles : (day.originalMuscles ?? day.muscles),
+                        )}
+                      />
                     </Box>
 
                     <FileUploadField
@@ -1157,8 +1165,8 @@ export default function CreateWorkoutScreen() {
                         select
                         fullWidth
                         label="Músculos del día"
-                        value={day.muscles || []}
-                        onChange={(e) => updateDayField(dayIndex, "muscles", e.target.value)}
+                        value={day.originalMuscles ?? day.muscles ?? []}
+                        onChange={(e) => updateDayField(dayIndex, "originalMuscles", e.target.value)}
                         SelectProps={{
                           multiple: true,
                           renderValue: (selected) =>
@@ -1167,7 +1175,7 @@ export default function CreateWorkoutScreen() {
                       >
                         {availableMuscles.map((muscle) => (
                           <MenuItem key={muscle.value} value={muscle.value}>
-                            <Checkbox checked={(day.muscles || []).includes(muscle.value)} />
+                            <Checkbox checked={(day.originalMuscles ?? day.muscles ?? []).includes(muscle.value)} />
                             <ListItemText primary={muscle.label} />
                           </MenuItem>
                         ))}

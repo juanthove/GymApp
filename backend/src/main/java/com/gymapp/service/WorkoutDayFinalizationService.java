@@ -1,15 +1,18 @@
 package com.gymapp.service;
 
 import java.util.List;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.gymapp.model.UserExercise;
 import com.gymapp.model.WorkoutDay;
 import com.gymapp.model.WorkoutExercise;
 import com.gymapp.model.WorkoutSet;
+import com.gymapp.model.User;
 import com.gymapp.repository.UserExerciseRepository;
 import com.gymapp.repository.WorkoutDayRepository;
 import com.gymapp.repository.WorkoutExerciseRepository;
@@ -33,6 +36,13 @@ public class WorkoutDayFinalizationService {
     @Autowired
     private SelectedWorkoutExerciseService selectedWorkoutExerciseService;
 
+    @Autowired
+    private UserStatsService userStatsService;
+
+    @Autowired
+    private UserAchievementService userAchievementService;
+
+    @Transactional
     public void finalizeInProgressDays(List<WorkoutDay> days, LocalDateTime finishedAt) {
 
         for (WorkoutDay day : days) {
@@ -41,6 +51,15 @@ public class WorkoutDayFinalizationService {
             }
 
             List<Long> selectedIds = selectedWorkoutExerciseService.getSelectedIds(day.getId());
+
+            // Si no hay ejercicios seleccionados, cancelar el día
+            if (selectedIds.isEmpty()) {
+                day.setStartedAt(null);
+                workoutDayRepository.save(day);
+
+                selectedWorkoutExerciseService.deleteSelectedFile(day.getId());
+                continue;
+            }
 
             for (Long exerciseId : selectedIds) {
 
@@ -100,6 +119,15 @@ public class WorkoutDayFinalizationService {
             workoutDayRepository.save(day);
 
             selectedWorkoutExerciseService.deleteSelectedFile(day.getId());
+
+            // Obtener usuario
+            User user = day.getWorkout().getUser();
+
+            // Actualizar estadísticas
+            userStatsService.updateUserStats(user, LocalDate.now());
+
+            // Actualizar logros
+            userAchievementService.updateAchievements(user, day.getId());
         }
     }
 }
