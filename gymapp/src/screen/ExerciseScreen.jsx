@@ -135,6 +135,7 @@ export default function ExerciseScreen() {
   //FINALIZAR
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [isAbdominal, setIsAbdominal] = useState(false);
+  const [confirmFinishDay, setConfirmFinishDay] = useState(false);
 
   //FILTROS
   const [filterType, setFilterType] = useState("ALL");
@@ -351,16 +352,21 @@ export default function ExerciseScreen() {
         exercises.filter((ex) => selectedIds.includes(ex.id)).map((ex) => ex.exerciseId),
       );
 
-      const visibleAlerts = alerts.filter(
-        (alertRule) =>
-          alertRule.alert?.overdue &&
-          !alertRule.exerciseIds.some((exerciseId) => selectedExerciseIdsSet.has(exerciseId)),
-      );
+      if (abs) {
+        setAlertExercises([]);
+        setAlertModalOpen(false);
+      } else {
+        const visibleAlerts = alerts.filter(
+          (alertRule) =>
+            alertRule.alert?.overdue &&
+            !alertRule.exerciseIds.some((exerciseId) => selectedExerciseIdsSet.has(exerciseId)),
+        );
 
-      setAlertExercises(visibleAlerts);
+        setAlertExercises(visibleAlerts);
 
-      if (visibleAlerts.length > 0) {
-        setAlertModalOpen(true);
+        if (visibleAlerts.length > 0) {
+          setAlertModalOpen(true);
+        }
       }
 
       const exerciseMap = new Map(exercises.map((ex) => [ex.id, ex]));
@@ -639,11 +645,22 @@ export default function ExerciseScreen() {
       return;
     }
 
+    // Si ya es un día de abdominales, finalizar directamente.
     if (isAbdominal) {
-      finishDay();
-    } else {
-      setConfirmFinish(true);
+      setConfirmFinishDay(true);
+      return;
     }
+
+    const hasAbdominalMuscles = workoutMuscles.includes("ABDOMINALS");
+
+    // FIXED sin abdominales: mostrar confirmación directa.
+    if (workoutType === "FIXED" && !hasAbdominalMuscles) {
+      setConfirmFinishDay(true);
+      return;
+    }
+
+    // FREE o FIXED con abdominales: mostrar el modal actual.
+    setConfirmFinish(true);
   };
 
   const finishDay = async () => {
@@ -2523,7 +2540,6 @@ export default function ExerciseScreen() {
           <ExerciseTooltip open={tooltipOpen} exercise={popoverExercise} position={tooltipPosition} />
 
           {/* MODAL ABDOMINALES */}
-
           <AnimatedDialog
             open={confirmFinish}
             onClose={() => setConfirmFinish(false)}
@@ -2587,6 +2603,58 @@ export default function ExerciseScreen() {
                   }}
                 >
                   Sí, agregar abdominales
+                </Button>
+              </Stack>
+            </Box>
+          </AnimatedDialog>
+
+          {/* MODAL CONFIRMAR FINALIZACIÓN */}
+          <AnimatedDialog
+            open={confirmFinishDay}
+            onClose={() => setConfirmFinishDay(false)}
+            title="Finalizar día"
+            titleSize="2rem"
+            paperSx={{
+              maxWidth: 600,
+              borderRadius: 3,
+              backgroundColor: darkMode ? "#0f172a" : "#fff",
+              color: darkMode ? "#f8fafc" : "#111827",
+            }}
+            closeSx={{
+              color: darkMode ? "#f8fafc" : "#666",
+              "&:hover": {
+                backgroundColor: "transparent",
+                color: darkMode ? "#fff" : "#000",
+              },
+            }}
+          >
+            <Box sx={{ pb: 2 }}>
+              <Typography
+                sx={{
+                  fontSize: "1.4rem",
+                  fontWeight: 500,
+                  textAlign: "center",
+                  mb: 4,
+                }}
+              >
+                ¿Estás seguro de que querés finalizar el día?
+              </Typography>
+
+              <Stack justifyContent="center" alignItems="center">
+                <Button
+                  variant="contained"
+                  onClick={finishDay}
+                  sx={{
+                    px: 2.5,
+                    py: 1,
+                    fontSize: "1.4rem",
+                    fontWeight: 700,
+                    textTransform: "none",
+                    borderRadius: 2,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  Sí, finalizar
                 </Button>
               </Stack>
             </Box>
